@@ -1,0 +1,2536 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>BEXT Flow — Plateforme Logistique</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script type="module" src="https://cdn.jsdelivr.net/npm/ionicons@7.1.0/dist/ionicons/ionicons.esm.js"></script>
+<script nomodule src="https://cdn.jsdelivr.net/npm/ionicons@7.1.0/dist/ionicons/ionicons.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        colors: {
+          // Charte graphique inspirée d'Infflux
+          ink: {
+            50:  '#f4f7fb',
+            100: '#e6edf6',
+            200: '#c8d6e8',
+            300: '#9cb3d2',
+            400: '#6988b4',
+            500: '#456a9c',
+            600: '#355383',
+            700: '#2c446b',
+            800: '#1f3252',   // bleu profond Infflux
+            900: '#132340',   // navy principal
+            950: '#0a1528',
+          },
+          brand: {
+            50:  '#eaf5ff',
+            100: '#d6ebff',
+            200: '#a8d3ff',
+            300: '#73b4ff',
+            400: '#3d8cff',
+            500: '#0f6bff',   // bleu vif accent
+            600: '#0055e0',
+            700: '#0045b8',
+            800: '#003a95',
+            900: '#072e72',
+          },
+          flame: {
+            500: '#ff6b2c',   // accent orange pour CTAs
+            600: '#ef5a1a',
+          },
+          surface: '#f6f8fc',
+        },
+        fontFamily: {
+          sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
+          mono: ['"JetBrains Mono"', 'monospace'],
+        },
+        boxShadow: {
+          'soft': '0 1px 2px rgba(19, 35, 64, 0.04), 0 4px 16px rgba(19, 35, 64, 0.06)',
+          'raised': '0 2px 4px rgba(19, 35, 64, 0.05), 0 12px 32px rgba(19, 35, 64, 0.08)',
+          'brand-glow': '0 8px 32px rgba(15, 107, 255, 0.35)',
+        }
+      }
+    }
+  }
+</script>
+<style>
+  :root {
+    --grid-color: rgba(19, 35, 64, 0.06);
+  }
+  html, body { font-family: 'Plus Jakarta Sans', system-ui, sans-serif; }
+  body { background: #f6f8fc; }
+
+  /* Subtle grid background for hero */
+  .bg-grid {
+    background-image:
+      linear-gradient(var(--grid-color) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid-color) 1px, transparent 1px);
+    background-size: 56px 56px;
+  }
+
+  /* Radial glow */
+  .bg-glow {
+    background: radial-gradient(ellipse 80% 50% at 50% 0%, rgba(15, 107, 255, 0.18), transparent 60%);
+  }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #c8d6e8; border-radius: 10px; border: 2px solid #f6f8fc; }
+  ::-webkit-scrollbar-thumb:hover { background: #9cb3d2; }
+
+  /* Tiny pulse */
+  @keyframes pulseDot {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(15, 107, 255, 0.6); }
+    50%      { box-shadow: 0 0 0 8px rgba(15, 107, 255, 0); }
+  }
+  .pulse-dot { animation: pulseDot 2s infinite; }
+
+  @keyframes dash {
+    to { stroke-dashoffset: -20; }
+  }
+  .animated-dash { stroke-dasharray: 6 6; animation: dash 1.5s linear infinite; }
+
+  /* Fade + rise */
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  .view-active > * { animation: rise .45s ease both; }
+  .view-active > *:nth-child(1) { animation-delay: .02s; }
+  .view-active > *:nth-child(2) { animation-delay: .08s; }
+  .view-active > *:nth-child(3) { animation-delay: .14s; }
+  .view-active > *:nth-child(4) { animation-delay: .20s; }
+  .view-active > *:nth-child(5) { animation-delay: .26s; }
+
+  /* Hide views */
+  .view { display: none; }
+  .view.active { display: block; }
+
+  /* Stepper */
+  .step-done .step-icon { background: #0f6bff; color: white; }
+  .step-done .step-bar { background: #0f6bff; }
+  .step-current .step-icon { background: #ff6b2c; color: white; box-shadow: 0 0 0 6px rgba(255, 107, 44, 0.18); }
+  .step-current .step-bar { background: linear-gradient(to right, #0f6bff 0%, #ff6b2c 100%); }
+  .step-pending .step-icon { background: #e6edf6; color: #6988b4; }
+  .step-pending .step-bar { background: #e6edf6; }
+
+  /* Nav links */
+  .nav-link { transition: all .15s ease; }
+  .nav-link.active { background: #eaf5ff; color: #0045b8; }
+  .nav-link.active .nav-indicator { opacity: 1; }
+
+  /* Input */
+  .input-field {
+    background: white;
+    border: 1px solid #c8d6e8;
+    border-radius: 10px;
+    padding: 11px 14px;
+    font-size: 14px;
+    width: 100%;
+    transition: all .15s;
+  }
+  .input-field:focus {
+    outline: none;
+    border-color: #0f6bff;
+    box-shadow: 0 0 0 4px rgba(15, 107, 255, 0.12);
+  }
+
+  /* Chip */
+  .chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 3px 10px; border-radius: 999px;
+    font-size: 11px; font-weight: 600; letter-spacing: .02em;
+  }
+  .chip-blue   { background:#eaf5ff; color:#0045b8; }
+  .chip-green  { background:#e6f7ee; color:#0a7a3b; }
+  .chip-amber  { background:#fff4e5; color:#a65a08; }
+  .chip-red    { background:#fde8e8; color:#b42222; }
+  .chip-slate  { background:#e6edf6; color:#355383; }
+  .chip-flame  { background:#ffe9dc; color:#c24810; }
+
+  /* Ion-icon fix */
+  ion-icon { --ionicon-stroke-width: 36px; }
+
+  /* Truck animation on delivery card */
+  @keyframes truckRoll {
+    0%   { transform: translateX(0); }
+    50%  { transform: translateX(4px); }
+    100% { transform: translateX(0); }
+  }
+  .truck-roll { animation: truckRoll 2s ease-in-out infinite; }
+
+  /* Subtle card hover */
+  .card-hover { transition: all .2s ease; }
+  .card-hover:hover { transform: translateY(-2px); box-shadow: 0 2px 4px rgba(19, 35, 64, 0.05), 0 12px 32px rgba(19, 35, 64, 0.08); }
+</style>
+</head>
+<body class="text-ink-900 antialiased">
+
+<!-- ═══════════════════════════════════════════════════════════════════════ -->
+<!--  PAGE SWITCHER (dev helper — permet de voir toutes les vues facilement) -->
+<!-- ═══════════════════════════════════════════════════════════════════════ -->
+<div id="page-switcher" class="fixed bottom-4 right-4 z-[100] bg-ink-950 text-white rounded-2xl shadow-raised p-2 flex items-center gap-1 text-xs font-medium">
+  <span class="px-3 text-ink-300 uppercase tracking-wider text-[10px]">Vues</span>
+  <button data-goto="home" class="px-3 py-2 rounded-xl hover:bg-ink-800 transition">Accueil</button>
+  <button data-goto="login" class="px-3 py-2 rounded-xl hover:bg-ink-800 transition">Connexion</button>
+  <button data-goto="warehouse" class="px-3 py-2 rounded-xl hover:bg-ink-800 transition">Entrepôt</button>
+  <button data-goto="store" class="px-3 py-2 rounded-xl hover:bg-ink-800 transition">Magasin</button>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════════ -->
+<!--  VUE 1 — PAGE D'ACCUEIL                                                  -->
+<!-- ═══════════════════════════════════════════════════════════════════════ -->
+<section id="view-home" class="view active">
+  <div class="relative overflow-hidden bg-ink-950 text-white">
+    <div class="absolute inset-0 bg-grid opacity-40"></div>
+    <div class="absolute inset-0 bg-glow"></div>
+
+    <!-- Nav -->
+    <nav class="relative z-10 max-w-7xl mx-auto px-6 lg:px-10 py-6 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-brand-400 to-brand-700 flex items-center justify-center shadow-brand-glow">
+          <ion-icon name="infinite" class="text-white text-xl"></ion-icon>
+        </div>
+        <div>
+          <div class="font-extrabold text-xl leading-none tracking-tight">BEXT<span class="text-brand-400">·</span>Flow</div>
+          <div class="text-[10px] text-ink-300 uppercase tracking-[0.25em] mt-0.5">Supply Chain Execution</div>
+        </div>
+      </div>
+      <div class="hidden md:flex items-center gap-8 text-sm text-ink-200">
+        <a class="hover:text-white transition" href="#">Produit</a>
+        <a class="hover:text-white transition" href="#">Solutions</a>
+        <a class="hover:text-white transition" href="#">Tarifs</a>
+        <a class="hover:text-white transition" href="#">Contact</a>
+      </div>
+      <div class="flex items-center gap-3">
+        <button data-goto="login" class="text-sm font-medium text-ink-100 hover:text-white transition">Se connecter</button>
+        <button data-goto="login" class="bg-white text-ink-900 text-sm font-semibold px-4 py-2 rounded-xl hover:bg-ink-100 transition flex items-center gap-1.5">
+          Démarrer
+          <ion-icon name="arrow-forward"></ion-icon>
+        </button>
+      </div>
+    </nav>
+
+    <!-- Hero -->
+    <div class="relative z-10 max-w-7xl mx-auto px-6 lg:px-10 pt-14 pb-28 grid lg:grid-cols-[1.15fr_1fr] gap-16 items-center">
+      <div>
+        <div class="inline-flex items-center gap-2 bg-white/5 border border-white/10 backdrop-blur rounded-full px-3 py-1.5 text-xs text-ink-100 mb-6">
+          <span class="w-1.5 h-1.5 rounded-full bg-brand-400 pulse-dot"></span>
+          Plateforme unifiée · entrepôt + magasin
+        </div>
+        <h1 class="text-5xl md:text-6xl lg:text-7xl font-extrabold leading-[1.02] tracking-tight mb-6">
+          L'ADN de vos <br/>
+          <span class="relative inline-block">
+            <span class="relative z-10">livraisons.</span>
+            <span class="absolute left-0 right-0 bottom-2 h-3 bg-brand-500/40 -z-0 rounded"></span>
+          </span>
+        </h1>
+        <p class="text-lg text-ink-200 max-w-xl mb-8 leading-relaxed">
+          Pilotez vos flux de palettes entre entrepôts et magasins — des commandes récurrentes à la preuve de livraison, en passant par l'affectation camion / chauffeur / créneau.
+        </p>
+        <div class="flex flex-wrap items-center gap-3 mb-12">
+          <button data-goto="login" class="bg-brand-500 hover:bg-brand-600 text-white font-semibold px-6 py-3.5 rounded-xl flex items-center gap-2 shadow-brand-glow transition">
+            Ouvrir la plateforme
+            <ion-icon name="arrow-forward"></ion-icon>
+          </button>
+          <button class="bg-white/5 hover:bg-white/10 border border-white/10 text-white font-semibold px-6 py-3.5 rounded-xl flex items-center gap-2 transition">
+            <ion-icon name="play-circle"></ion-icon>
+            Voir la démo (2 min)
+          </button>
+        </div>
+        <div class="grid grid-cols-3 gap-6 max-w-lg">
+          <div>
+            <div class="text-3xl font-extrabold">X<span class="text-brand-400">ans</span></div>
+            <div class="text-xs text-ink-300 uppercase tracking-wider mt-1">d'expertise SCE</div>
+          </div>
+          <div>
+            <div class="text-3xl font-extrabold">X</div>
+            <div class="text-xs text-ink-300 uppercase tracking-wider mt-1">projets menés</div>
+          </div>
+          <div>
+            <div class="text-3xl font-extrabold">X<span class="text-brand-400">+</span></div>
+            <div class="text-xs text-ink-300 uppercase tracking-wider mt-1">secteurs couverts</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Visual mockup card -->
+      <div class="relative">
+        <div class="absolute -inset-6 bg-gradient-to-br from-brand-500/20 via-transparent to-flame-500/10 blur-2xl rounded-3xl"></div>
+        <div class="relative bg-white rounded-2xl shadow-raised overflow-hidden border border-white/10">
+          <!-- Fake browser bar -->
+          <div class="flex items-center gap-1.5 px-4 py-3 bg-ink-50 border-b border-ink-100">
+            <span class="w-2.5 h-2.5 rounded-full bg-red-400"></span>
+            <span class="w-2.5 h-2.5 rounded-full bg-yellow-400"></span>
+            <span class="w-2.5 h-2.5 rounded-full bg-green-400"></span>
+            <div class="ml-4 text-xs text-ink-500 font-mono">bextflow.app/dashboard</div>
+          </div>
+          <!-- Dashboard preview -->
+          <div class="p-5 bg-surface">
+            <div class="flex items-center justify-between mb-4">
+              <div>
+                <div class="text-xs text-ink-500 uppercase tracking-wider">Entrepôt Rungis</div>
+                <div class="text-lg font-bold text-ink-900">Livraisons en cours</div>
+              </div>
+              <div class="chip chip-blue"><span class="w-1.5 h-1.5 rounded-full bg-brand-500"></span> 4 actives</div>
+            </div>
+            <!-- Mini delivery cards -->
+            <div class="space-y-2">
+              <div class="bg-white rounded-xl p-3 flex items-center gap-3 shadow-soft">
+                <div class="w-9 h-9 rounded-lg bg-flame-500/10 text-flame-600 flex items-center justify-center">
+                  <ion-icon name="bus"></ion-icon>
+                </div>
+                <div class="flex-1 min-w-0">
+                  <div class="flex items-center gap-2">
+                    <div class="font-semibold text-sm">CAMION-2048</div>
+                    <span class="chip chip-amber">En route</span>
+                  </div>
+                  <div class="text-xs text-ink-500 mt-0.5">3 arrêts · Carrefour Ivry → Fnac Paris 13</div>
+                </div>
+                <div class="text-right">
+                  <div class="text-xs text-ink-500">ETA</div>
+                  <div class="font-bold text-sm">14:32</div>
+                </div>
+              </div>
+              <div class="bg-white rounded-xl p-3 flex items-center gap-3 shadow-soft">
+                <div class="w-9 h-9 rounded-lg bg-brand-50 text-brand-600 flex items-center justify-center">
+                  <ion-icon name="cube"></ion-icon>
+                </div>
+                <div class="flex-1 min-w-0">
+                  <div class="flex items-center gap-2">
+                    <div class="font-semibold text-sm">CAMION-1821</div>
+                    <span class="chip chip-blue">Chargement</span>
+                  </div>
+                  <div class="text-xs text-ink-500 mt-0.5">Quai 3 · 12 palettes · zone INDUSTRIAL</div>
+                </div>
+                <div class="text-right">
+                  <div class="text-xs text-ink-500">Départ</div>
+                  <div class="font-bold text-sm">13:00</div>
+                </div>
+              </div>
+              <div class="bg-white rounded-xl p-3 flex items-center gap-3 shadow-soft">
+                <div class="w-9 h-9 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                  <ion-icon name="checkmark-circle"></ion-icon>
+                </div>
+                <div class="flex-1 min-w-0">
+                  <div class="flex items-center gap-2">
+                    <div class="font-semibold text-sm">CAMION-0934</div>
+                    <span class="chip chip-green">Livrée</span>
+                  </div>
+                  <div class="text-xs text-ink-500 mt-0.5">Darty Montreuil · preuve photo validée</div>
+                </div>
+                <div class="text-right">
+                  <div class="text-xs text-ink-500">Arrivée</div>
+                  <div class="font-bold text-sm">11:48</div>
+                </div>
+              </div>
+            </div>
+            <!-- Mini KPIs -->
+            <div class="grid grid-cols-3 gap-2 mt-4">
+              <div class="bg-white rounded-lg p-3 shadow-soft">
+                <div class="text-[10px] text-ink-500 uppercase tracking-wider">Palettes</div>
+                <div class="font-bold text-xl">248</div>
+              </div>
+              <div class="bg-white rounded-lg p-3 shadow-soft">
+                <div class="text-[10px] text-ink-500 uppercase tracking-wider">Taux remplissage</div>
+                <div class="font-bold text-xl">87<span class="text-sm">%</span></div>
+              </div>
+              <div class="bg-white rounded-lg p-3 shadow-soft">
+                <div class="text-[10px] text-ink-500 uppercase tracking-wider">Retards</div>
+                <div class="font-bold text-xl text-flame-600">2</div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <!-- Floating badges -->
+        <div class="absolute -left-4 top-20 bg-white rounded-xl shadow-raised px-3 py-2 flex items-center gap-2 border border-ink-100">
+          <div class="w-8 h-8 rounded-lg bg-emerald-500 text-white flex items-center justify-center"><ion-icon name="leaf"></ion-icon></div>
+          <div>
+            <div class="text-[10px] text-ink-500">CO₂ évité</div>
+            <div class="text-sm font-bold">-18%</div>
+          </div>
+        </div>
+        <div class="absolute -right-4 bottom-20 bg-white rounded-xl shadow-raised px-3 py-2 flex items-center gap-2 border border-ink-100">
+          <div class="w-8 h-8 rounded-lg bg-flame-500 text-white flex items-center justify-center"><ion-icon name="flash"></ion-icon></div>
+          <div>
+            <div class="text-[10px] text-ink-500">Temps immédiat</div>
+            <div class="text-sm font-bold">GPS live</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Features row -->
+  <div class="max-w-7xl mx-auto px-6 lg:px-10 py-24">
+    <div class="grid lg:grid-cols-3 gap-6">
+      <div class="bg-white border border-ink-100 rounded-2xl p-8 shadow-soft card-hover">
+        <div class="w-12 h-12 rounded-xl bg-brand-500/10 text-brand-600 flex items-center justify-center mb-5">
+          <ion-icon name="repeat" class="text-2xl"></ion-icon>
+        </div>
+        <h3 class="text-xl font-bold mb-2">Commandes récurrentes</h3>
+        <p class="text-sm text-ink-600 leading-relaxed">
+          Programmez vos réassorts automatiques : fréquence, articles, créneau livraison.
+          Stackable ou exclusif, à vous de choisir.
+        </p>
+      </div>
+      <div class="bg-ink-900 text-white rounded-2xl p-8 shadow-soft card-hover relative overflow-hidden">
+        <div class="absolute -right-8 -top-8 w-40 h-40 bg-brand-500/20 rounded-full blur-2xl"></div>
+        <div class="relative">
+          <div class="w-12 h-12 rounded-xl bg-brand-500 text-white flex items-center justify-center mb-5">
+            <ion-icon name="navigate" class="text-2xl"></ion-icon>
+          </div>
+          <h3 class="text-xl font-bold mb-2">Suivi temps immédiat <span class="text-xs font-semibold text-flame-500 align-middle ml-1">(bientôt disponible)</span></h3>
+          <p class="text-sm text-ink-200 leading-relaxed">
+            Chargement · départ · arrivée. Statut, ETA, preuve photo + GPS
+            capturée à chaque arrêt de livraison.
+          </p>
+        </div>
+      </div>
+      <div class="bg-white border border-ink-100 rounded-2xl p-8 shadow-soft card-hover">
+        <div class="w-12 h-12 rounded-xl bg-flame-500/10 text-flame-600 flex items-center justify-center mb-5">
+          <ion-icon name="options" class="text-2xl"></ion-icon>
+        </div>
+        <h3 class="text-xl font-bold mb-2">Optimisation multi-critère</h3>
+        <p class="text-sm text-ink-600 leading-relaxed">
+          BEST_PRICE ou BEST_DELAY, zones URBAN / INDUSTRIAL / RURAL,
+          tailles camion — l'algorithme répartit pour vous.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <footer class="bg-ink-950 text-ink-300 text-sm">
+    <div class="max-w-7xl mx-auto px-6 lg:px-10 py-14 grid md:grid-cols-4 gap-10">
+      <div>
+        <div class="flex items-center gap-2 mb-4">
+          <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-brand-400 to-brand-700 flex items-center justify-center">
+            <ion-icon name="infinite" class="text-white"></ion-icon>
+          </div>
+          <div class="font-bold text-white">BEXT·Flow</div>
+        </div>
+        <p class="text-xs text-ink-400 leading-relaxed">La convergence des WMS, WCS et TMS vers une plateforme unifiée de Supply Chain Execution.</p>
+      </div>
+      <div>
+        <div class="text-white font-semibold mb-3 text-xs uppercase tracking-wider">Produit</div>
+        <ul class="space-y-2 text-xs">
+          <li><a href="#" class="hover:text-white">Entrepôt</a></li>
+          <li><a href="#" class="hover:text-white">Magasin</a></li>
+          <li><a href="#" class="hover:text-white">Mobile chauffeur</a></li>
+        </ul>
+      </div>
+      <div>
+        <div class="text-white font-semibold mb-3 text-xs uppercase tracking-wider">Ressources</div>
+        <ul class="space-y-2 text-xs">
+          <li><a href="#" class="hover:text-white">Documentation API</a></li>
+          <li><a href="#" class="hover:text-white">Études de cas</a></li>
+          <li><a href="#" class="hover:text-white">Support</a></li>
+        </ul>
+      </div>
+      <div>
+        <div class="text-white font-semibold mb-3 text-xs uppercase tracking-wider">Contact</div>
+        <div class="text-xs leading-relaxed">197 rue de Fontenay<br/>F-94300 Vincennes<br/>+33 1 49 57 92 00</div>
+      </div>
+    </div>
+    <div class="border-t border-ink-900 py-5 text-center text-xs text-ink-500">© 2026 BEXT·Flow — Maquette inspirée de la charte Infflux</div>
+  </footer>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════════════════ -->
+<!--  VUE 2 — PAGE DE CONNEXION                                                -->
+<!-- ═══════════════════════════════════════════════════════════════════════ -->
+<section id="view-login" class="view min-h-screen">
+  <div class="min-h-screen grid lg:grid-cols-[1fr_1.1fr]">
+    <!-- Left: branding panel -->
+    <div class="hidden lg:flex relative bg-ink-950 text-white flex-col justify-between p-12 overflow-hidden">
+      <div class="absolute inset-0 bg-grid opacity-30"></div>
+      <div class="absolute inset-0 bg-glow"></div>
+
+      <div class="relative z-10 flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-brand-400 to-brand-700 flex items-center justify-center">
+          <ion-icon name="infinite" class="text-white text-xl"></ion-icon>
+        </div>
+        <div class="font-extrabold text-xl">BEXT·Flow</div>
+      </div>
+
+      <div class="relative z-10">
+        <h2 class="text-5xl font-extrabold leading-[1.05] mb-6">
+          Pilotez vos palettes,<br/>
+          des quais aux rayons.
+        </h2>
+        <p class="text-ink-200 text-lg max-w-md mb-10">
+          Une plateforme unifiée pour gestionnaires d'entrepôt, magasiniers et chauffeurs.
+        </p>
+
+        <!-- Live delivery illustration -->
+        <div class="relative bg-white/5 backdrop-blur border border-white/10 rounded-2xl p-5">
+          <div class="flex items-center justify-between text-xs text-ink-200 mb-4">
+            <span class="flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-green-400 pulse-dot"></span> Live</span>
+            <span class="font-mono">CAMION-2048</span>
+          </div>
+          <svg viewBox="0 0 400 60" class="w-full">
+            <line x1="30" y1="30" x2="370" y2="30" stroke="rgba(255,255,255,0.15)" stroke-width="2"/>
+            <line x1="30" y1="30" x2="240" y2="30" stroke="#3d8cff" stroke-width="2"/>
+            <line x1="240" y1="30" x2="370" y2="30" stroke="rgba(255,255,255,0.3)" stroke-width="2" class="animated-dash"/>
+            <circle cx="30" cy="30" r="8" fill="#0f6bff"/>
+            <circle cx="240" cy="30" r="10" fill="#ff6b2c"/>
+            <circle cx="370" cy="30" r="8" fill="rgba(255,255,255,0.3)" stroke="rgba(255,255,255,0.5)" stroke-width="2"/>
+          </svg>
+          <div class="flex justify-between text-[10px] text-ink-300 uppercase tracking-wider mt-1">
+            <span>Chargé 12:14</span>
+            <span class="text-flame-500">En route</span>
+            <span>ETA 14:32</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="relative z-10 text-xs text-ink-400 flex items-center gap-6">
+        <span>© 2026 BEXT·Flow</span>
+        <a href="#" class="hover:text-white">Mentions légales</a>
+        <a href="#" class="hover:text-white">Confidentialité</a>
+      </div>
+    </div>
+
+    <!-- Right: form -->
+    <div class="flex items-center justify-center p-6 lg:p-16 bg-white">
+      <div class="w-full max-w-md">
+        <button data-goto="home" class="text-sm text-ink-500 hover:text-ink-900 flex items-center gap-1.5 mb-10 transition">
+          <ion-icon name="arrow-back"></ion-icon> Retour à l'accueil
+        </button>
+
+        <h1 class="text-4xl font-extrabold tracking-tight mb-2">Connexion</h1>
+        <p class="text-ink-500 mb-10">Accédez à votre espace BEXT·Flow</p>
+
+        <!-- Role switcher -->
+        <div class="grid grid-cols-2 gap-1.5 p-1.5 bg-ink-50 rounded-2xl mb-8 text-sm font-semibold">
+          <button class="px-3 py-3 rounded-xl bg-white shadow-soft text-ink-900 flex items-center justify-center gap-2">
+            <ion-icon name="business" class="text-brand-600 text-lg"></ion-icon>
+            Entrepôt
+          </button>
+          <button class="px-3 py-3 rounded-xl text-ink-500 hover:text-ink-900 transition flex items-center justify-center gap-2">
+            <ion-icon name="storefront" class="text-lg"></ion-icon>
+            Magasin
+          </button>
+        </div>
+
+        <form onsubmit="event.preventDefault(); goTo('warehouse');" class="space-y-4">
+          <div>
+            <label class="block text-xs font-semibold text-ink-700 mb-1.5 uppercase tracking-wider">Email professionnel</label>
+            <div class="relative">
+              <ion-icon name="mail" class="absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-400"></ion-icon>
+              <input type="email" value="manager@bextflow.app" class="input-field pl-10" placeholder="nom@entreprise.fr"/>
+            </div>
+          </div>
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <label class="block text-xs font-semibold text-ink-700 uppercase tracking-wider">Mot de passe</label>
+              <a href="#" class="text-xs text-brand-600 hover:underline">Oublié ?</a>
+            </div>
+            <div class="relative">
+              <ion-icon name="lock-closed" class="absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-400"></ion-icon>
+              <input type="password" value="••••••••••" class="input-field pl-10 pr-10"/>
+              <button type="button" class="absolute right-3 top-1/2 -translate-y-1/2 text-ink-400 hover:text-ink-700">
+                <ion-icon name="eye-off"></ion-icon>
+              </button>
+            </div>
+          </div>
+          <label class="flex items-center gap-2 text-sm text-ink-600">
+            <input type="checkbox" class="w-4 h-4 accent-brand-500" checked/>
+            Rester connecté sur cet appareil
+          </label>
+          <button type="submit" class="w-full bg-ink-900 hover:bg-ink-950 text-white font-semibold py-3.5 rounded-xl flex items-center justify-center gap-2 transition">
+            Se connecter
+            <ion-icon name="arrow-forward"></ion-icon>
+          </button>
+        </form>
+
+        <div class="relative my-8">
+          <div class="border-t border-ink-100"></div>
+          <span class="absolute left-1/2 -translate-x-1/2 -top-2.5 bg-white px-3 text-xs text-ink-400 uppercase tracking-wider">ou</span>
+        </div>
+
+        <button class="w-full bg-white border border-ink-200 hover:border-ink-300 text-ink-900 font-semibold py-3.5 rounded-xl flex items-center justify-center gap-2 transition">
+          <ion-icon name="key"></ion-icon>
+          SSO entreprise (SAML)
+        </button>
+
+        <p class="text-center text-sm text-ink-500 mt-10">
+          Pas encore de compte ? <a href="#" class="text-brand-600 font-semibold hover:underline">Contactez-nous</a>
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════════════════ -->
+<!--  VUE 3 — DASHBOARD ENTREPÔT                                              -->
+<!-- ═══════════════════════════════════════════════════════════════════════ -->
+<section id="view-warehouse" class="view min-h-screen bg-surface">
+  <div class="flex min-h-screen">
+
+    <!-- Sidebar -->
+    <aside class="w-64 bg-white border-r border-ink-100 flex flex-col flex-shrink-0">
+      <div class="p-5 border-b border-ink-100">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-ink-900 to-ink-800 flex items-center justify-center">
+            <ion-icon name="infinite" class="text-white text-lg"></ion-icon>
+          </div>
+          <div>
+            <div class="font-extrabold text-sm leading-tight">BEXT·Flow</div>
+            <div class="text-[10px] text-ink-500 uppercase tracking-wider">Entrepôt Rungis</div>
+          </div>
+        </div>
+      </div>
+
+      <nav class="flex-1 p-3 space-y-0.5 text-sm font-medium">
+        <div class="text-[10px] text-ink-400 uppercase tracking-widest px-3 py-2">Pilotage</div>
+        <a class="nav-link active flex items-center gap-3 px-3 py-2.5 rounded-lg relative" data-wh-tab="deliveries" onclick="whTab('deliveries')">
+          <span class="nav-indicator absolute left-0 top-2 bottom-2 w-1 bg-brand-600 rounded-r opacity-0"></span>
+          <ion-icon name="navigate" class="text-lg"></ion-icon>
+          Livraisons en cours
+          <span class="ml-auto chip chip-flame">4</span>
+        </a>
+        <a class="nav-link flex items-center gap-3 px-3 py-2.5 rounded-lg text-ink-600 hover:bg-ink-50 hover:text-ink-900 relative" data-wh-tab="recurring" onclick="whTab('recurring')">
+          <ion-icon name="repeat" class="text-lg"></ion-icon>
+          Commandes récurrentes
+        </a>
+        <a class="nav-link flex items-center gap-3 px-3 py-2.5 rounded-lg text-ink-600 hover:bg-ink-50 hover:text-ink-900">
+          <ion-icon name="calendar" class="text-lg"></ion-icon>
+          Planning
+        </a>
+
+        <div class="text-[10px] text-ink-400 uppercase tracking-widest px-3 py-2 mt-4">Ressources</div>
+        <a class="nav-link flex items-center gap-3 px-3 py-2.5 rounded-lg text-ink-600 hover:bg-ink-50 hover:text-ink-900">
+          <ion-icon name="bus" class="text-lg"></ion-icon>
+          Camions
+          <span class="ml-auto text-xs text-ink-400">12</span>
+        </a>
+        <a class="nav-link flex items-center gap-3 px-3 py-2.5 rounded-lg text-ink-600 hover:bg-ink-50 hover:text-ink-900">
+          <ion-icon name="people" class="text-lg"></ion-icon>
+          Chauffeurs
+          <span class="ml-auto text-xs text-ink-400">18</span>
+        </a>
+        <a class="nav-link flex items-center gap-3 px-3 py-2.5 rounded-lg text-ink-600 hover:bg-ink-50 hover:text-ink-900">
+          <ion-icon name="storefront" class="text-lg"></ion-icon>
+          Magasins desservis
+        </a>
+        <a class="nav-link flex items-center gap-3 px-3 py-2.5 rounded-lg text-ink-600 hover:bg-ink-50 hover:text-ink-900">
+          <ion-icon name="cube" class="text-lg"></ion-icon>
+          Catalogue articles
+        </a>
+
+        <div class="text-[10px] text-ink-400 uppercase tracking-widest px-3 py-2 mt-4">Analyses</div>
+        <a class="nav-link flex items-center gap-3 px-3 py-2.5 rounded-lg text-ink-600 hover:bg-ink-50 hover:text-ink-900">
+          <ion-icon name="stats-chart" class="text-lg"></ion-icon>
+          Indicateurs
+        </a>
+        <a class="nav-link flex items-center gap-3 px-3 py-2.5 rounded-lg text-ink-600 hover:bg-ink-50 hover:text-ink-900">
+          <ion-icon name="settings" class="text-lg"></ion-icon>
+          Paramètres
+        </a>
+      </nav>
+
+      <!-- User card -->
+      <div class="p-3 border-t border-ink-100">
+        <div class="flex items-center gap-3 p-2 rounded-lg hover:bg-ink-50 cursor-pointer">
+          <div class="w-9 h-9 rounded-full bg-gradient-to-br from-brand-500 to-brand-800 text-white flex items-center justify-center font-bold text-sm">MD</div>
+          <div class="flex-1 min-w-0">
+            <div class="text-sm font-semibold truncate">Marc Delorme</div>
+            <div class="text-[11px] text-ink-500 truncate">WAREHOUSE_MANAGER</div>
+          </div>
+          <ion-icon name="ellipsis-horizontal" class="text-ink-400"></ion-icon>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main content -->
+    <main class="flex-1 min-w-0 flex flex-col">
+
+      <!-- Top bar -->
+      <header class="bg-white border-b border-ink-100 px-8 py-4 flex items-center justify-between">
+        <div>
+          <div class="text-xs text-ink-500">Région Île-de-France</div>
+          <h1 class="text-xl font-bold">Bonjour Marc 👋</h1>
+        </div>
+        <div class="flex items-center gap-3">
+          <div class="relative">
+            <ion-icon name="search" class="absolute left-3 top-1/2 -translate-y-1/2 text-ink-400"></ion-icon>
+            <input placeholder="Rechercher livraison, trackingId, magasin…" class="pl-10 pr-4 py-2 bg-ink-50 border-0 rounded-xl w-80 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/20"/>
+          </div>
+          <button class="relative w-10 h-10 rounded-xl bg-ink-50 hover:bg-ink-100 flex items-center justify-center transition">
+            <ion-icon name="notifications"></ion-icon>
+            <span class="absolute top-2 right-2 w-2 h-2 rounded-full bg-flame-500"></span>
+          </button>
+          <div class="w-px h-8 bg-ink-100"></div>
+          <button data-goto="store" class="px-3 py-2 text-xs font-semibold text-ink-600 hover:text-ink-900 flex items-center gap-1.5">
+            <ion-icon name="swap-horizontal"></ion-icon>
+            Vue magasin
+          </button>
+        </div>
+      </header>
+
+      <!-- ─── TAB: Livraisons en cours ────────────────────────────────── -->
+      <div id="wh-tab-deliveries" class="wh-tab p-8 view-active">
+        <!-- KPIs -->
+        <div class="grid grid-cols-4 gap-4 mb-8">
+          <div class="bg-white rounded-2xl p-5 shadow-soft border border-ink-100">
+            <div class="flex items-center justify-between mb-3">
+              <div class="w-10 h-10 rounded-xl bg-brand-500/10 text-brand-600 flex items-center justify-center">
+                <ion-icon name="bus"></ion-icon>
+              </div>
+              <span class="chip chip-blue">+2 vs hier</span>
+            </div>
+            <div class="text-3xl font-extrabold">4</div>
+            <div class="text-sm text-ink-500">Livraisons actives</div>
+          </div>
+          <div class="bg-white rounded-2xl p-5 shadow-soft border border-ink-100">
+            <div class="flex items-center justify-between mb-3">
+              <div class="w-10 h-10 rounded-xl bg-flame-500/10 text-flame-600 flex items-center justify-center">
+                <ion-icon name="cube"></ion-icon>
+              </div>
+              <span class="chip chip-slate">/ 300</span>
+            </div>
+            <div class="text-3xl font-extrabold">248</div>
+            <div class="text-sm text-ink-500">Palettes en transit</div>
+          </div>
+          <div class="bg-white rounded-2xl p-5 shadow-soft border border-ink-100">
+            <div class="flex items-center justify-between mb-3">
+              <div class="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center">
+                <ion-icon name="trending-up"></ion-icon>
+              </div>
+              <span class="chip chip-green">↑ 3%</span>
+            </div>
+            <div class="text-3xl font-extrabold">87<span class="text-xl">%</span></div>
+            <div class="text-sm text-ink-500">Taux remplissage</div>
+          </div>
+          <div class="bg-white rounded-2xl p-5 shadow-soft border border-ink-100">
+            <div class="flex items-center justify-between mb-3">
+              <div class="w-10 h-10 rounded-xl bg-red-500/10 text-red-600 flex items-center justify-center">
+                <ion-icon name="alert-circle"></ion-icon>
+              </div>
+              <span class="chip chip-red">À traiter</span>
+            </div>
+            <div class="text-3xl font-extrabold">2</div>
+            <div class="text-sm text-ink-500">Livraisons en retard</div>
+          </div>
+        </div>
+
+        <!-- Main two-column layout -->
+        <div class="grid grid-cols-[1.4fr_1fr] gap-6">
+
+          <!-- Live deliveries list -->
+          <div>
+            <div class="flex items-center justify-between mb-4">
+              <div>
+                <h2 class="text-xl font-bold">Livraisons en cours</h2>
+                <p class="text-sm text-ink-500">Chargement · Départ · Arrivée — suivi temps immédiat</p>
+              </div>
+              <div class="flex items-center gap-2">
+                <div class="flex bg-white border border-ink-100 rounded-xl p-1 text-xs font-medium">
+                  <button class="px-3 py-1.5 rounded-lg bg-ink-900 text-white">Toutes</button>
+                  <button class="px-3 py-1.5 rounded-lg text-ink-600">En cours</button>
+                  <button class="px-3 py-1.5 rounded-lg text-ink-600">Terminées</button>
+                </div>
+                <button class="bg-brand-500 hover:bg-brand-600 text-white text-xs font-semibold px-4 py-2 rounded-xl flex items-center gap-1.5 transition shadow-brand-glow">
+                  <ion-icon name="add"></ion-icon>
+                  Nouvelle livraison
+                </button>
+              </div>
+            </div>
+
+            <!-- Delivery card 1: CHARGEMENT -->
+            <div class="bg-white rounded-2xl p-5 shadow-soft border border-ink-100 mb-3 card-hover">
+              <div class="flex items-center justify-between mb-4">
+                <div class="flex items-center gap-3">
+                  <div class="w-11 h-11 rounded-xl bg-brand-500 text-white flex items-center justify-center truck-roll">
+                    <ion-icon name="bus" class="text-xl"></ion-icon>
+                  </div>
+                  <div>
+                    <div class="flex items-center gap-2">
+                      <div class="font-bold text-ink-900">CAMION-1821</div>
+                      <span class="chip chip-blue"><span class="w-1.5 h-1.5 rounded-full bg-brand-500 pulse-dot"></span> Chargement</span>
+                      <span class="chip chip-slate">MEDIUM · 24T</span>
+                    </div>
+                    <div class="text-xs text-ink-500 mt-0.5 font-mono">DLV-20260423-0042 · 3 arrêts · zone INDUSTRIAL</div>
+                  </div>
+                </div>
+                <button class="text-ink-400 hover:text-ink-900"><ion-icon name="ellipsis-horizontal"></ion-icon></button>
+              </div>
+              <!-- Stepper -->
+              <div class="grid grid-cols-3 gap-0 items-start mb-4">
+                <div class="step-current flex flex-col items-start">
+                  <div class="flex items-center w-full">
+                    <div class="step-icon w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold"><ion-icon name="cube"></ion-icon></div>
+                    <div class="step-bar flex-1 h-1 ml-2 mr-2 rounded-full"></div>
+                  </div>
+                  <div class="mt-2">
+                    <div class="text-xs font-bold text-flame-600">Chargement</div>
+                    <div class="text-[11px] text-ink-500">Quai 3 · 12:14</div>
+                  </div>
+                </div>
+                <div class="step-pending flex flex-col items-start">
+                  <div class="flex items-center w-full">
+                    <div class="step-icon w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold"><ion-icon name="rocket"></ion-icon></div>
+                    <div class="step-bar flex-1 h-1 ml-2 mr-2 rounded-full"></div>
+                  </div>
+                  <div class="mt-2">
+                    <div class="text-xs font-bold text-ink-400">Départ</div>
+                    <div class="text-[11px] text-ink-400">Prévu 13:00</div>
+                  </div>
+                </div>
+                <div class="step-pending flex flex-col items-start">
+                  <div class="flex items-center w-full">
+                    <div class="step-icon w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold"><ion-icon name="flag"></ion-icon></div>
+                    <div class="step-bar flex-1 h-1 ml-2 mr-2 rounded-full opacity-0"></div>
+                  </div>
+                  <div class="mt-2">
+                    <div class="text-xs font-bold text-ink-400">Arrivée</div>
+                    <div class="text-[11px] text-ink-400">ETA 15:45</div>
+                  </div>
+                </div>
+              </div>
+              <div class="flex items-center justify-between pt-4 border-t border-ink-100 text-xs">
+                <div class="flex items-center gap-4 text-ink-600">
+                  <span class="flex items-center gap-1.5"><ion-icon name="person"></ion-icon> J. Petit</span>
+                  <span class="flex items-center gap-1.5"><ion-icon name="cube"></ion-icon> 12 palettes · 4.8 m³</span>
+                  <span class="flex items-center gap-1.5"><ion-icon name="location"></ion-icon> Carrefour Ivry</span>
+                </div>
+                <button class="text-brand-600 font-semibold hover:underline">Détail →</button>
+              </div>
+            </div>
+
+            <!-- Delivery card 2: EN ROUTE -->
+            <div class="bg-white rounded-2xl p-5 shadow-soft border border-ink-100 mb-3 card-hover">
+              <div class="flex items-center justify-between mb-4">
+                <div class="flex items-center gap-3">
+                  <div class="w-11 h-11 rounded-xl bg-flame-500 text-white flex items-center justify-center truck-roll">
+                    <ion-icon name="bus" class="text-xl"></ion-icon>
+                  </div>
+                  <div>
+                    <div class="flex items-center gap-2">
+                      <div class="font-bold text-ink-900">CAMION-2048</div>
+                      <span class="chip chip-flame"><span class="w-1.5 h-1.5 rounded-full bg-flame-500 pulse-dot"></span> En route</span>
+                      <span class="chip chip-slate">LARGE · 40T</span>
+                    </div>
+                    <div class="text-xs text-ink-500 mt-0.5 font-mono">DLV-20260423-0039 · 3 arrêts · zone RURAL</div>
+                  </div>
+                </div>
+                <button class="text-ink-400 hover:text-ink-900"><ion-icon name="ellipsis-horizontal"></ion-icon></button>
+              </div>
+              <div class="grid grid-cols-3 gap-0 items-start mb-4">
+                <div class="step-done flex flex-col items-start">
+                  <div class="flex items-center w-full">
+                    <div class="step-icon w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold"><ion-icon name="checkmark"></ion-icon></div>
+                    <div class="step-bar flex-1 h-1 ml-2 mr-2 rounded-full"></div>
+                  </div>
+                  <div class="mt-2">
+                    <div class="text-xs font-bold text-brand-600">Chargé</div>
+                    <div class="text-[11px] text-ink-500">11:02</div>
+                  </div>
+                </div>
+                <div class="step-current flex flex-col items-start">
+                  <div class="flex items-center w-full">
+                    <div class="step-icon w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold"><ion-icon name="rocket"></ion-icon></div>
+                    <div class="step-bar flex-1 h-1 ml-2 mr-2 rounded-full"></div>
+                  </div>
+                  <div class="mt-2">
+                    <div class="text-xs font-bold text-flame-600">En route</div>
+                    <div class="text-[11px] text-ink-500">Départ 11:38</div>
+                  </div>
+                </div>
+                <div class="step-pending flex flex-col items-start">
+                  <div class="flex items-center w-full">
+                    <div class="step-icon w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold"><ion-icon name="flag"></ion-icon></div>
+                  </div>
+                  <div class="mt-2">
+                    <div class="text-xs font-bold text-ink-400">Arrivée</div>
+                    <div class="text-[11px] text-ink-400">ETA 14:32</div>
+                  </div>
+                </div>
+              </div>
+              <!-- Progress bar -->
+              <div class="mb-3">
+                <div class="flex justify-between text-[11px] text-ink-500 mb-1.5">
+                  <span>Rungis</span>
+                  <span class="font-semibold text-flame-600">🚚 68% · A6 sortie 12</span>
+                  <span>Fnac Paris 13</span>
+                </div>
+                <div class="h-2 bg-ink-100 rounded-full overflow-hidden relative">
+                  <div class="h-full bg-gradient-to-r from-brand-500 to-flame-500 rounded-full" style="width:68%"></div>
+                  <div class="absolute top-1/2 -translate-y-1/2 w-4 h-4 bg-white rounded-full border-2 border-flame-500 shadow" style="left: calc(68% - 8px)"></div>
+                </div>
+              </div>
+              <div class="flex items-center justify-between pt-3 border-t border-ink-100 text-xs">
+                <div class="flex items-center gap-4 text-ink-600">
+                  <span class="flex items-center gap-1.5"><ion-icon name="person"></ion-icon> A. Moreau</span>
+                  <span class="flex items-center gap-1.5"><ion-icon name="cube"></ion-icon> 18 palettes · 7.2 m³</span>
+                  <span class="flex items-center gap-1.5 text-flame-600 font-semibold"><ion-icon name="warning"></ion-icon> +12€ pointe</span>
+                </div>
+                <button class="text-brand-600 font-semibold hover:underline">Suivre GPS →</button>
+              </div>
+            </div>
+
+            <!-- Delivery card 3: LIVRÉ -->
+            <div class="bg-white rounded-2xl p-5 shadow-soft border border-ink-100 mb-3 card-hover opacity-95">
+              <div class="flex items-center justify-between mb-4">
+                <div class="flex items-center gap-3">
+                  <div class="w-11 h-11 rounded-xl bg-emerald-500 text-white flex items-center justify-center">
+                    <ion-icon name="checkmark-circle" class="text-xl"></ion-icon>
+                  </div>
+                  <div>
+                    <div class="flex items-center gap-2">
+                      <div class="font-bold text-ink-900">CAMION-0934</div>
+                      <span class="chip chip-green"><ion-icon name="checkmark-circle"></ion-icon> Livrée</span>
+                      <span class="chip chip-slate">SMALL · 12T</span>
+                    </div>
+                    <div class="text-xs text-ink-500 mt-0.5 font-mono">DLV-20260423-0031 · 1 arrêt · zone URBAN</div>
+                  </div>
+                </div>
+                <button class="text-ink-400 hover:text-ink-900"><ion-icon name="ellipsis-horizontal"></ion-icon></button>
+              </div>
+              <div class="grid grid-cols-3 gap-0 items-start mb-4">
+                <div class="step-done flex flex-col items-start">
+                  <div class="flex items-center w-full">
+                    <div class="step-icon w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold"><ion-icon name="checkmark"></ion-icon></div>
+                    <div class="step-bar flex-1 h-1 ml-2 mr-2 rounded-full"></div>
+                  </div>
+                  <div class="mt-2">
+                    <div class="text-xs font-bold text-brand-600">Chargé</div>
+                    <div class="text-[11px] text-ink-500">09:15</div>
+                  </div>
+                </div>
+                <div class="step-done flex flex-col items-start">
+                  <div class="flex items-center w-full">
+                    <div class="step-icon w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold"><ion-icon name="checkmark"></ion-icon></div>
+                    <div class="step-bar flex-1 h-1 ml-2 mr-2 rounded-full"></div>
+                  </div>
+                  <div class="mt-2">
+                    <div class="text-xs font-bold text-brand-600">Parti</div>
+                    <div class="text-[11px] text-ink-500">09:40</div>
+                  </div>
+                </div>
+                <div class="step-done flex flex-col items-start">
+                  <div class="flex items-center w-full">
+                    <div class="step-icon w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold"><ion-icon name="checkmark"></ion-icon></div>
+                  </div>
+                  <div class="mt-2">
+                    <div class="text-xs font-bold text-emerald-600">Arrivé</div>
+                    <div class="text-[11px] text-ink-500">11:48 ✓ photo</div>
+                  </div>
+                </div>
+              </div>
+              <div class="flex items-center justify-between pt-3 border-t border-ink-100 text-xs">
+                <div class="flex items-center gap-4 text-ink-600">
+                  <span class="flex items-center gap-1.5"><ion-icon name="person"></ion-icon> S. Bernard</span>
+                  <span class="flex items-center gap-1.5"><ion-icon name="cube"></ion-icon> 6 palettes</span>
+                  <span class="flex items-center gap-1.5"><ion-icon name="camera"></ion-icon> Preuve GPS+photo</span>
+                </div>
+                <button class="text-brand-600 font-semibold hover:underline">Voir preuve →</button>
+              </div>
+            </div>
+
+            <!-- Delivery card 4: PLANIFIÉ -->
+            <div class="bg-white rounded-2xl p-4 shadow-soft border border-ink-100 mb-3 border-dashed">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                  <div class="w-10 h-10 rounded-xl bg-ink-100 text-ink-500 flex items-center justify-center">
+                    <ion-icon name="time"></ion-icon>
+                  </div>
+                  <div>
+                    <div class="flex items-center gap-2">
+                      <div class="font-semibold text-sm">CAMION-3120 · planifié 16:00</div>
+                      <span class="chip chip-slate">PLANNED</span>
+                    </div>
+                    <div class="text-xs text-ink-500 mt-0.5">2 arrêts · zone INDUSTRIAL · groupé avec DLV-0045</div>
+                  </div>
+                </div>
+                <button class="text-xs font-semibold text-brand-600 hover:underline">Affecter →</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right column: Map + details -->
+          <div class="space-y-6">
+            <!-- Map -->
+            <div class="bg-white rounded-2xl shadow-soft border border-ink-100 overflow-hidden">
+              <div class="p-4 border-b border-ink-100 flex items-center justify-between">
+                <div>
+                  <div class="font-bold text-sm">Vue flotte</div>
+                  <div class="text-xs text-ink-500">Région Île-de-France</div>
+                </div>
+                <button class="text-xs text-brand-600 font-semibold">Plein écran</button>
+              </div>
+              <div class="relative h-72 bg-gradient-to-br from-ink-50 to-brand-50">
+                <!-- Stylized map -->
+                <svg viewBox="0 0 400 280" class="absolute inset-0 w-full h-full">
+                  <!-- Routes -->
+                  <path d="M 60 140 Q 130 80 200 120 T 340 80" stroke="#c8d6e8" stroke-width="2" fill="none"/>
+                  <path d="M 60 140 Q 130 200 240 210 T 360 230" stroke="#c8d6e8" stroke-width="2" fill="none"/>
+                  <path d="M 60 140 L 180 160 L 280 140" stroke="#0f6bff" stroke-width="2.5" fill="none" class="animated-dash" stroke-dasharray="6 6"/>
+                  <!-- Warehouse -->
+                  <g>
+                    <circle cx="60" cy="140" r="16" fill="#132340"/>
+                    <text x="60" y="145" text-anchor="middle" fill="white" font-size="11" font-weight="bold">W</text>
+                    <text x="60" y="170" text-anchor="middle" fill="#132340" font-size="10" font-weight="600">Rungis</text>
+                  </g>
+                  <!-- Trucks -->
+                  <g class="truck-roll">
+                    <circle cx="180" cy="160" r="10" fill="#ff6b2c"/>
+                    <circle cx="180" cy="160" r="10" fill="#ff6b2c" opacity="0.3" class="pulse-dot"/>
+                    <text x="180" y="163" text-anchor="middle" fill="white" font-size="9" font-weight="bold">🚚</text>
+                  </g>
+                  <circle cx="280" cy="80" r="8" fill="#0f6bff"/>
+                  <circle cx="340" cy="200" r="8" fill="#10b981"/>
+                  <!-- Stores -->
+                  <g>
+                    <rect x="332" y="72" width="16" height="16" rx="3" fill="#0f6bff" opacity="0.2"/>
+                    <text x="340" y="105" text-anchor="middle" fill="#355383" font-size="9">Fnac 13</text>
+                  </g>
+                  <g>
+                    <rect x="272" y="72" width="16" height="16" rx="3" fill="#0f6bff" opacity="0.2"/>
+                    <text x="280" y="105" text-anchor="middle" fill="#355383" font-size="9">Carrefour Ivry</text>
+                  </g>
+                  <g>
+                    <rect x="332" y="192" width="16" height="16" rx="3" fill="#10b981" opacity="0.2"/>
+                    <text x="340" y="225" text-anchor="middle" fill="#355383" font-size="9">Darty</text>
+                  </g>
+                </svg>
+                <!-- Legend -->
+                <div class="absolute bottom-3 left-3 bg-white/90 backdrop-blur rounded-lg p-2 text-[10px] shadow-soft">
+                  <div class="flex items-center gap-1.5 mb-1"><span class="w-2 h-2 rounded-full bg-flame-500"></span> En route (2)</div>
+                  <div class="flex items-center gap-1.5 mb-1"><span class="w-2 h-2 rounded-full bg-brand-500"></span> Chargement (1)</div>
+                  <div class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-emerald-500"></span> Livré (5)</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Truck availability -->
+            <div class="bg-white rounded-2xl p-5 shadow-soft border border-ink-100">
+              <div class="flex items-center justify-between mb-4">
+                <div>
+                  <div class="font-bold">Flotte camions</div>
+                  <div class="text-xs text-ink-500">Quota contrat : 12 + 2 supp. (45€/unité)</div>
+                </div>
+                <span class="chip chip-blue">8 / 12</span>
+              </div>
+              <div class="space-y-3">
+                <div>
+                  <div class="flex justify-between text-xs mb-1.5">
+                    <span class="font-semibold">SMALL <span class="text-ink-500 font-normal">· URBAN</span></span>
+                    <span class="text-ink-500">3 / 4</span>
+                  </div>
+                  <div class="h-2 bg-ink-100 rounded-full overflow-hidden"><div class="h-full bg-brand-500 rounded-full" style="width:75%"></div></div>
+                </div>
+                <div>
+                  <div class="flex justify-between text-xs mb-1.5">
+                    <span class="font-semibold">MEDIUM <span class="text-ink-500 font-normal">· INDUSTRIAL</span></span>
+                    <span class="text-ink-500">3 / 5</span>
+                  </div>
+                  <div class="h-2 bg-ink-100 rounded-full overflow-hidden"><div class="h-full bg-flame-500 rounded-full" style="width:60%"></div></div>
+                </div>
+                <div>
+                  <div class="flex justify-between text-xs mb-1.5">
+                    <span class="font-semibold">LARGE <span class="text-ink-500 font-normal">· RURAL</span></span>
+                    <span class="text-ink-500">2 / 3</span>
+                  </div>
+                  <div class="h-2 bg-ink-100 rounded-full overflow-hidden"><div class="h-full bg-emerald-500 rounded-full" style="width:66%"></div></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Activity feed -->
+            <div class="bg-white rounded-2xl p-5 shadow-soft border border-ink-100">
+              <div class="font-bold mb-4">Activité récente</div>
+              <div class="space-y-3 text-sm">
+                <div class="flex gap-3">
+                  <div class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center flex-shrink-0 mt-0.5"><ion-icon name="checkmark"></ion-icon></div>
+                  <div>
+                    <div class="text-ink-900"><b>DLV-0031</b> livrée chez <b>Darty Montreuil</b></div>
+                    <div class="text-xs text-ink-500">il y a 4 min · S. Bernard</div>
+                  </div>
+                </div>
+                <div class="flex gap-3">
+                  <div class="w-8 h-8 rounded-lg bg-flame-50 text-flame-600 flex items-center justify-center flex-shrink-0 mt-0.5"><ion-icon name="rocket"></ion-icon></div>
+                  <div>
+                    <div class="text-ink-900"><b>CAMION-2048</b> est parti vers <b>Fnac Paris 13</b></div>
+                    <div class="text-xs text-ink-500">il y a 18 min · 18 palettes</div>
+                  </div>
+                </div>
+                <div class="flex gap-3">
+                  <div class="w-8 h-8 rounded-lg bg-brand-50 text-brand-600 flex items-center justify-center flex-shrink-0 mt-0.5"><ion-icon name="add"></ion-icon></div>
+                  <div>
+                    <div class="text-ink-900">Nouvelle commande récurrente — <b>Monoprix Villejuif</b></div>
+                    <div class="text-xs text-ink-500">il y a 1h · fréquence hebdo</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ─── TAB: Commandes récurrentes ───────────────────────────────── -->
+      <div id="wh-tab-recurring" class="wh-tab p-8 hidden">
+        <div class="flex items-center justify-between mb-8">
+          <div>
+            <h2 class="text-2xl font-bold">Commandes récurrentes</h2>
+            <p class="text-sm text-ink-500">Réassorts programmés par magasin · fréquence, créneau, articles</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button class="bg-white border border-ink-200 text-sm font-semibold px-4 py-2.5 rounded-xl flex items-center gap-1.5 hover:bg-ink-50">
+              <ion-icon name="download"></ion-icon>
+              Export CSV
+            </button>
+            <button class="bg-ink-900 hover:bg-ink-950 text-white text-sm font-semibold px-4 py-2.5 rounded-xl flex items-center gap-1.5 transition">
+              <ion-icon name="add"></ion-icon>
+              Créer une récurrence
+            </button>
+          </div>
+        </div>
+
+        <!-- Filters -->
+        <div class="bg-white rounded-2xl border border-ink-100 p-4 mb-6 flex items-center gap-3 flex-wrap">
+          <div class="flex items-center gap-2 text-xs font-semibold text-ink-600 px-3 py-1.5 bg-brand-50 text-brand-700 rounded-lg">
+            <ion-icon name="funnel"></ion-icon> Filtres
+          </div>
+          <select class="text-sm bg-ink-50 border-0 rounded-lg px-3 py-2 font-medium">
+            <option>Tous magasins</option>
+            <option>Carrefour Ivry</option>
+            <option>Fnac Paris 13</option>
+          </select>
+          <select class="text-sm bg-ink-50 border-0 rounded-lg px-3 py-2 font-medium">
+            <option>Toutes fréquences</option>
+            <option>Quotidien</option>
+            <option>Hebdomadaire</option>
+          </select>
+          <select class="text-sm bg-ink-50 border-0 rounded-lg px-3 py-2 font-medium">
+            <option>Toutes zones</option>
+            <option>URBAN</option>
+            <option>INDUSTRIAL</option>
+            <option>RURAL</option>
+          </select>
+          <div class="ml-auto text-xs text-ink-500"><b class="text-ink-900">14</b> récurrences actives</div>
+        </div>
+
+        <!-- Recurring orders table -->
+        <div class="bg-white rounded-2xl shadow-soft border border-ink-100 overflow-hidden">
+          <table class="w-full text-sm">
+            <thead class="bg-ink-50 text-xs uppercase tracking-wider text-ink-500">
+              <tr>
+                <th class="text-left px-5 py-3 font-semibold">Magasin</th>
+                <th class="text-left px-5 py-3 font-semibold">Zone</th>
+                <th class="text-left px-5 py-3 font-semibold">Fréquence</th>
+                <th class="text-left px-5 py-3 font-semibold">Créneau</th>
+                <th class="text-left px-5 py-3 font-semibold">Articles</th>
+                <th class="text-left px-5 py-3 font-semibold">Prochaine exé.</th>
+                <th class="text-left px-5 py-3 font-semibold">Priorité</th>
+                <th class="text-right px-5 py-3 font-semibold">Actions</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-ink-100">
+              <tr class="hover:bg-ink-50 transition">
+                <td class="px-5 py-4">
+                  <div class="flex items-center gap-3">
+                    <div class="w-8 h-8 rounded-lg bg-brand-500/10 text-brand-600 flex items-center justify-center"><ion-icon name="storefront"></ion-icon></div>
+                    <div>
+                      <div class="font-semibold text-ink-900">Carrefour Ivry</div>
+                      <div class="text-xs text-ink-500">94200 · Île-de-France</div>
+                    </div>
+                  </div>
+                </td>
+                <td class="px-5 py-4"><span class="chip chip-slate">INDUSTRIAL</span></td>
+                <td class="px-5 py-4"><div class="font-medium">Lun · Mer · Ven</div></td>
+                <td class="px-5 py-4 font-mono text-xs">06:00 – 08:00</td>
+                <td class="px-5 py-4">
+                  <div class="flex -space-x-1.5">
+                    <span class="w-7 h-7 rounded-full bg-amber-100 border-2 border-white flex items-center justify-center text-xs font-bold text-amber-700">12</span>
+                    <span class="w-7 h-7 rounded-full bg-blue-100 border-2 border-white flex items-center justify-center text-xs font-bold text-blue-700">8</span>
+                    <span class="w-7 h-7 rounded-full bg-emerald-100 border-2 border-white flex items-center justify-center text-xs font-bold text-emerald-700">+3</span>
+                  </div>
+                </td>
+                <td class="px-5 py-4">
+                  <div class="font-semibold">Demain</div>
+                  <div class="text-xs text-ink-500">24/04 · 06:00</div>
+                </td>
+                <td class="px-5 py-4"><span class="chip chip-green">BEST_DELAY</span></td>
+                <td class="px-5 py-4 text-right">
+                  <button class="w-8 h-8 rounded-lg hover:bg-ink-100 inline-flex items-center justify-center"><ion-icon name="pencil"></ion-icon></button>
+                  <button class="w-8 h-8 rounded-lg hover:bg-ink-100 inline-flex items-center justify-center"><ion-icon name="ellipsis-horizontal"></ion-icon></button>
+                </td>
+              </tr>
+              <tr class="hover:bg-ink-50 transition">
+                <td class="px-5 py-4">
+                  <div class="flex items-center gap-3">
+                    <div class="w-8 h-8 rounded-lg bg-flame-500/10 text-flame-600 flex items-center justify-center"><ion-icon name="storefront"></ion-icon></div>
+                    <div>
+                      <div class="font-semibold text-ink-900">Fnac Paris 13</div>
+                      <div class="text-xs text-ink-500">75013 · Île-de-France</div>
+                    </div>
+                  </div>
+                </td>
+                <td class="px-5 py-4"><span class="chip chip-amber">URBAN</span></td>
+                <td class="px-5 py-4"><div class="font-medium">Hebdomadaire · Mar</div></td>
+                <td class="px-5 py-4 font-mono text-xs">07:30 – 09:30</td>
+                <td class="px-5 py-4">
+                  <div class="flex -space-x-1.5">
+                    <span class="w-7 h-7 rounded-full bg-purple-100 border-2 border-white flex items-center justify-center text-xs font-bold text-purple-700">5</span>
+                    <span class="w-7 h-7 rounded-full bg-rose-100 border-2 border-white flex items-center justify-center text-xs font-bold text-rose-700">3</span>
+                  </div>
+                </td>
+                <td class="px-5 py-4">
+                  <div class="font-semibold">28/04</div>
+                  <div class="text-xs text-ink-500">mardi · 07:30</div>
+                </td>
+                <td class="px-5 py-4"><span class="chip chip-blue">BEST_PRICE</span></td>
+                <td class="px-5 py-4 text-right">
+                  <button class="w-8 h-8 rounded-lg hover:bg-ink-100 inline-flex items-center justify-center"><ion-icon name="pencil"></ion-icon></button>
+                  <button class="w-8 h-8 rounded-lg hover:bg-ink-100 inline-flex items-center justify-center"><ion-icon name="ellipsis-horizontal"></ion-icon></button>
+                </td>
+              </tr>
+              <tr class="hover:bg-ink-50 transition">
+                <td class="px-5 py-4">
+                  <div class="flex items-center gap-3">
+                    <div class="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-600 flex items-center justify-center"><ion-icon name="storefront"></ion-icon></div>
+                    <div>
+                      <div class="font-semibold text-ink-900">Darty Montreuil</div>
+                      <div class="text-xs text-ink-500">93100 · Île-de-France</div>
+                    </div>
+                  </div>
+                </td>
+                <td class="px-5 py-4"><span class="chip chip-slate">INDUSTRIAL</span></td>
+                <td class="px-5 py-4"><div class="font-medium">Quotidien</div></td>
+                <td class="px-5 py-4 font-mono text-xs">05:00 – 07:00</td>
+                <td class="px-5 py-4">
+                  <div class="flex -space-x-1.5">
+                    <span class="w-7 h-7 rounded-full bg-teal-100 border-2 border-white flex items-center justify-center text-xs font-bold text-teal-700">24</span>
+                  </div>
+                </td>
+                <td class="px-5 py-4">
+                  <div class="font-semibold">Demain</div>
+                  <div class="text-xs text-ink-500">24/04 · 05:00</div>
+                </td>
+                <td class="px-5 py-4"><span class="chip chip-green">BEST_DELAY</span></td>
+                <td class="px-5 py-4 text-right">
+                  <button class="w-8 h-8 rounded-lg hover:bg-ink-100 inline-flex items-center justify-center"><ion-icon name="pencil"></ion-icon></button>
+                  <button class="w-8 h-8 rounded-lg hover:bg-ink-100 inline-flex items-center justify-center"><ion-icon name="ellipsis-horizontal"></ion-icon></button>
+                </td>
+              </tr>
+              <tr class="hover:bg-ink-50 transition">
+                <td class="px-5 py-4">
+                  <div class="flex items-center gap-3">
+                    <div class="w-8 h-8 rounded-lg bg-purple-500/10 text-purple-600 flex items-center justify-center"><ion-icon name="storefront"></ion-icon></div>
+                    <div>
+                      <div class="font-semibold text-ink-900">Monoprix Villejuif</div>
+                      <div class="text-xs text-ink-500">94800 · Île-de-France</div>
+                    </div>
+                  </div>
+                </td>
+                <td class="px-5 py-4"><span class="chip chip-amber">URBAN</span></td>
+                <td class="px-5 py-4"><div class="font-medium">Hebdomadaire · Jeu</div></td>
+                <td class="px-5 py-4 font-mono text-xs">08:00 – 10:00</td>
+                <td class="px-5 py-4">
+                  <div class="flex -space-x-1.5">
+                    <span class="w-7 h-7 rounded-full bg-orange-100 border-2 border-white flex items-center justify-center text-xs font-bold text-orange-700">9</span>
+                    <span class="w-7 h-7 rounded-full bg-cyan-100 border-2 border-white flex items-center justify-center text-xs font-bold text-cyan-700">6</span>
+                  </div>
+                </td>
+                <td class="px-5 py-4">
+                  <div class="font-semibold">Aujourd'hui</div>
+                  <div class="text-xs text-ink-500 text-flame-600 font-semibold">⚡ 08:00 imminent</div>
+                </td>
+                <td class="px-5 py-4"><span class="chip chip-blue">BEST_PRICE</span></td>
+                <td class="px-5 py-4 text-right">
+                  <button class="w-8 h-8 rounded-lg hover:bg-ink-100 inline-flex items-center justify-center"><ion-icon name="pencil"></ion-icon></button>
+                  <button class="w-8 h-8 rounded-lg hover:bg-ink-100 inline-flex items-center justify-center"><ion-icon name="ellipsis-horizontal"></ion-icon></button>
+                </td>
+              </tr>
+              <tr class="hover:bg-ink-50 transition">
+                <td class="px-5 py-4">
+                  <div class="flex items-center gap-3">
+                    <div class="w-8 h-8 rounded-lg bg-rose-500/10 text-rose-600 flex items-center justify-center"><ion-icon name="storefront"></ion-icon></div>
+                    <div>
+                      <div class="font-semibold text-ink-900">Leclerc Rambouillet</div>
+                      <div class="text-xs text-ink-500">78120 · Yvelines</div>
+                    </div>
+                  </div>
+                </td>
+                <td class="px-5 py-4"><span class="chip chip-green">RURAL</span></td>
+                <td class="px-5 py-4"><div class="font-medium">Bi-hebdomadaire</div></td>
+                <td class="px-5 py-4 font-mono text-xs">06:00 – 09:00</td>
+                <td class="px-5 py-4">
+                  <div class="flex -space-x-1.5">
+                    <span class="w-7 h-7 rounded-full bg-lime-100 border-2 border-white flex items-center justify-center text-xs font-bold text-lime-700">18</span>
+                    <span class="w-7 h-7 rounded-full bg-indigo-100 border-2 border-white flex items-center justify-center text-xs font-bold text-indigo-700">+5</span>
+                  </div>
+                </td>
+                <td class="px-5 py-4">
+                  <div class="font-semibold">26/04</div>
+                  <div class="text-xs text-ink-500">dimanche</div>
+                </td>
+                <td class="px-5 py-4"><span class="chip chip-green">BEST_DELAY</span></td>
+                <td class="px-5 py-4 text-right">
+                  <button class="w-8 h-8 rounded-lg hover:bg-ink-100 inline-flex items-center justify-center"><ion-icon name="pencil"></ion-icon></button>
+                  <button class="w-8 h-8 rounded-lg hover:bg-ink-100 inline-flex items-center justify-center"><ion-icon name="ellipsis-horizontal"></ion-icon></button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <div class="flex items-center justify-between p-4 text-xs text-ink-500">
+            <div>Affichage 1-5 sur 14</div>
+            <div class="flex items-center gap-1">
+              <button class="px-3 py-1.5 rounded-lg hover:bg-ink-50">◀</button>
+              <button class="px-3 py-1.5 rounded-lg bg-ink-900 text-white">1</button>
+              <button class="px-3 py-1.5 rounded-lg hover:bg-ink-50">2</button>
+              <button class="px-3 py-1.5 rounded-lg hover:bg-ink-50">3</button>
+              <button class="px-3 py-1.5 rounded-lg hover:bg-ink-50">▶</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════════════════ -->
+<!--  VUE 4 — DASHBOARD MAGASIN                                               -->
+<!-- ═══════════════════════════════════════════════════════════════════════ -->
+<section id="view-store" class="view min-h-screen bg-surface">
+  <div class="flex min-h-screen">
+
+    <!-- Sidebar -->
+    <aside class="w-64 bg-white border-r border-ink-100 flex flex-col flex-shrink-0">
+      <div class="p-5 border-b border-ink-100">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-flame-500 to-flame-600 flex items-center justify-center">
+            <ion-icon name="storefront" class="text-white text-lg"></ion-icon>
+          </div>
+          <div>
+            <div class="font-extrabold text-sm leading-tight">BEXT·Flow</div>
+            <div class="text-[10px] text-ink-500 uppercase tracking-wider">Carrefour Ivry</div>
+          </div>
+        </div>
+      </div>
+
+      <nav class="flex-1 p-3 space-y-0.5 text-sm font-medium">
+        <div class="text-[10px] text-ink-400 uppercase tracking-widest px-3 py-2">Commandes</div>
+        <a class="nav-link active flex items-center gap-3 px-3 py-2.5 rounded-lg relative" data-st-tab="auto" onclick="stTab('auto')">
+          <span class="nav-indicator absolute left-0 top-2 bottom-2 w-1 bg-brand-600 rounded-r opacity-0"></span>
+          <ion-icon name="repeat" class="text-lg"></ion-icon>
+          Commandes auto
+          <span class="ml-auto chip chip-blue">5</span>
+        </a>
+        <a class="nav-link flex items-center gap-3 px-3 py-2.5 rounded-lg text-ink-600 hover:bg-ink-50 hover:text-ink-900" data-st-tab="new" onclick="stTab('new')">
+          <ion-icon name="add-circle" class="text-lg"></ion-icon>
+          Nouvelle cmd auto
+        </a>
+        <a class="nav-link flex items-center gap-3 px-3 py-2.5 rounded-lg text-ink-600 hover:bg-ink-50 hover:text-ink-900" data-st-tab="deliveries" onclick="stTab('deliveries')">
+          <ion-icon name="bus" class="text-lg"></ion-icon>
+          Mes livraisons
+          <span class="ml-auto chip chip-flame">2</span>
+        </a>
+
+        <div class="text-[10px] text-ink-400 uppercase tracking-widest px-3 py-2 mt-4">Magasin</div>
+        <a class="nav-link flex items-center gap-3 px-3 py-2.5 rounded-lg text-ink-600 hover:bg-ink-50 hover:text-ink-900">
+          <ion-icon name="time" class="text-lg"></ion-icon>
+          Créneaux livraison
+        </a>
+        <a class="nav-link flex items-center gap-3 px-3 py-2.5 rounded-lg text-ink-600 hover:bg-ink-50 hover:text-ink-900">
+          <ion-icon name="albums" class="text-lg"></ion-icon>
+          Catalogue articles
+        </a>
+        <a class="nav-link flex items-center gap-3 px-3 py-2.5 rounded-lg text-ink-600 hover:bg-ink-50 hover:text-ink-900">
+          <ion-icon name="receipt" class="text-lg"></ion-icon>
+          Factures
+        </a>
+        <a class="nav-link flex items-center gap-3 px-3 py-2.5 rounded-lg text-ink-600 hover:bg-ink-50 hover:text-ink-900">
+          <ion-icon name="settings" class="text-lg"></ion-icon>
+          Paramètres
+        </a>
+      </nav>
+
+      <!-- Help -->
+      <div class="p-3">
+        <div class="bg-gradient-to-br from-ink-900 to-ink-950 rounded-xl p-4 text-white">
+          <ion-icon name="sparkles" class="text-flame-500 text-xl mb-2"></ion-icon>
+          <div class="font-bold text-sm mb-1">Passez en BEST_DELAY</div>
+          <div class="text-xs text-ink-300 mb-3">Réduisez vos retards de -42%</div>
+          <button class="text-xs font-semibold text-white bg-white/10 hover:bg-white/20 px-3 py-1.5 rounded-lg transition">En savoir plus →</button>
+        </div>
+      </div>
+
+      <div class="p-3 border-t border-ink-100">
+        <div class="flex items-center gap-3 p-2 rounded-lg hover:bg-ink-50 cursor-pointer">
+          <div class="w-9 h-9 rounded-full bg-gradient-to-br from-flame-500 to-flame-600 text-white flex items-center justify-center font-bold text-sm">CL</div>
+          <div class="flex-1 min-w-0">
+            <div class="text-sm font-semibold truncate">Claire Laurent</div>
+            <div class="text-[11px] text-ink-500 truncate">CLIENT · Carrefour</div>
+          </div>
+          <ion-icon name="ellipsis-horizontal" class="text-ink-400"></ion-icon>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main -->
+    <main class="flex-1 min-w-0 flex flex-col">
+      <!-- Top bar -->
+      <header class="bg-white border-b border-ink-100 px-8 py-4 flex items-center justify-between">
+        <div>
+          <div class="text-xs text-ink-500">Zone INDUSTRIAL · 15 av. Pasteur, 94200 Ivry</div>
+          <h1 class="text-xl font-bold">Espace magasin Carrefour Ivry</h1>
+        </div>
+        <div class="flex items-center gap-3">
+          <button class="relative w-10 h-10 rounded-xl bg-ink-50 hover:bg-ink-100 flex items-center justify-center transition">
+            <ion-icon name="notifications"></ion-icon>
+            <span class="absolute top-2 right-2 w-2 h-2 rounded-full bg-flame-500"></span>
+          </button>
+          <div class="w-px h-8 bg-ink-100"></div>
+          <button data-goto="warehouse" class="px-3 py-2 text-xs font-semibold text-ink-600 hover:text-ink-900 flex items-center gap-1.5">
+            <ion-icon name="swap-horizontal"></ion-icon>
+            Vue entrepôt
+          </button>
+        </div>
+      </header>
+
+      <!-- ─── TAB: Commandes automatisées ──────────────────────────────── -->
+      <div id="st-tab-auto" class="st-tab p-8 view-active">
+        <!-- KPIs -->
+        <div class="grid grid-cols-4 gap-4 mb-8">
+          <div class="bg-white rounded-2xl p-5 shadow-soft border border-ink-100">
+            <div class="flex items-center justify-between mb-3">
+              <div class="w-10 h-10 rounded-xl bg-brand-500/10 text-brand-600 flex items-center justify-center">
+                <ion-icon name="repeat"></ion-icon>
+              </div>
+              <span class="chip chip-blue">actives</span>
+            </div>
+            <div class="text-3xl font-extrabold">5</div>
+            <div class="text-sm text-ink-500">Commandes auto</div>
+          </div>
+          <div class="bg-white rounded-2xl p-5 shadow-soft border border-ink-100">
+            <div class="flex items-center justify-between mb-3">
+              <div class="w-10 h-10 rounded-xl bg-flame-500/10 text-flame-600 flex items-center justify-center">
+                <ion-icon name="bus"></ion-icon>
+              </div>
+              <span class="chip chip-flame">en transit</span>
+            </div>
+            <div class="text-3xl font-extrabold">2</div>
+            <div class="text-sm text-ink-500">Livraisons aujourd'hui</div>
+          </div>
+          <div class="bg-white rounded-2xl p-5 shadow-soft border border-ink-100">
+            <div class="flex items-center justify-between mb-3">
+              <div class="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center">
+                <ion-icon name="cube"></ion-icon>
+              </div>
+              <span class="chip chip-green">ce mois</span>
+            </div>
+            <div class="text-3xl font-extrabold">142</div>
+            <div class="text-sm text-ink-500">Palettes reçues</div>
+          </div>
+          <div class="bg-white rounded-2xl p-5 shadow-soft border border-ink-100">
+            <div class="flex items-center justify-between mb-3">
+              <div class="w-10 h-10 rounded-xl bg-purple-500/10 text-purple-600 flex items-center justify-center">
+                <ion-icon name="timer"></ion-icon>
+              </div>
+              <span class="chip chip-green">↓ 8 min</span>
+            </div>
+            <div class="text-3xl font-extrabold">97<span class="text-xl">%</span></div>
+            <div class="text-sm text-ink-500">Livraisons à l'heure</div>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between mb-4">
+          <div>
+            <h2 class="text-xl font-bold">Vos commandes automatisées</h2>
+            <p class="text-sm text-ink-500">Réassorts programmés · génération automatique dans BEXT·Flow</p>
+          </div>
+          <button onclick="stTab('new')" class="bg-brand-500 hover:bg-brand-600 text-white text-sm font-semibold px-4 py-2.5 rounded-xl flex items-center gap-1.5 transition shadow-brand-glow">
+            <ion-icon name="add"></ion-icon>
+            Créer une commande auto
+          </button>
+        </div>
+
+        <!-- Recurring order cards -->
+        <div class="grid grid-cols-2 gap-4">
+          <!-- Card 1 -->
+          <div class="bg-white rounded-2xl p-5 shadow-soft border border-ink-100 card-hover relative overflow-hidden">
+            <div class="absolute top-0 left-0 w-full h-1 bg-brand-500"></div>
+            <div class="flex items-start justify-between mb-4">
+              <div>
+                <div class="flex items-center gap-2 mb-1">
+                  <span class="chip chip-green"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Active</span>
+                  <span class="chip chip-slate">#REC-042</span>
+                </div>
+                <div class="font-bold text-lg">Réassort frais épicerie</div>
+                <div class="text-xs text-ink-500">Lun · Mer · Ven · 06:00 – 08:00</div>
+              </div>
+              <label class="relative inline-flex items-center cursor-pointer">
+                <input type="checkbox" class="sr-only peer" checked/>
+                <div class="w-11 h-6 bg-ink-200 peer-checked:bg-brand-500 rounded-full transition peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:h-5 after:w-5 after:transition"></div>
+              </label>
+            </div>
+            <!-- Articles -->
+            <div class="bg-ink-50 rounded-xl p-3 mb-3">
+              <div class="text-[10px] uppercase tracking-wider text-ink-500 mb-2 font-semibold">23 palettes</div>
+              <div class="flex flex-wrap gap-1.5">
+                <span class="chip chip-amber">12× Pâtes</span>
+                <span class="chip chip-blue">8× Conserves</span>
+                <span class="chip chip-green">3× Eau minérale</span>
+              </div>
+            </div>
+            <div class="flex items-center justify-between text-xs">
+              <div class="flex items-center gap-3 text-ink-600">
+                <span class="flex items-center gap-1"><ion-icon name="flash" class="text-flame-500"></ion-icon> BEST_DELAY</span>
+                <span class="flex items-center gap-1"><ion-icon name="layers"></ion-icon> Stackable</span>
+              </div>
+              <div class="text-right">
+                <div class="text-ink-500">Prochaine</div>
+                <div class="font-bold text-ink-900">Demain 06:00</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Card 2 -->
+          <div class="bg-white rounded-2xl p-5 shadow-soft border border-ink-100 card-hover relative overflow-hidden">
+            <div class="absolute top-0 left-0 w-full h-1 bg-flame-500"></div>
+            <div class="flex items-start justify-between mb-4">
+              <div>
+                <div class="flex items-center gap-2 mb-1">
+                  <span class="chip chip-green"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Active</span>
+                  <span class="chip chip-slate">#REC-038</span>
+                </div>
+                <div class="font-bold text-lg">Rayon hygiène</div>
+                <div class="text-xs text-ink-500">Mardi · 07:30 – 09:30</div>
+              </div>
+              <label class="relative inline-flex items-center cursor-pointer">
+                <input type="checkbox" class="sr-only peer" checked/>
+                <div class="w-11 h-6 bg-ink-200 peer-checked:bg-brand-500 rounded-full transition peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:h-5 after:w-5 after:transition"></div>
+              </label>
+            </div>
+            <div class="bg-ink-50 rounded-xl p-3 mb-3">
+              <div class="text-[10px] uppercase tracking-wider text-ink-500 mb-2 font-semibold">8 palettes</div>
+              <div class="flex flex-wrap gap-1.5">
+                <span class="chip chip-red">5× Produits nettoyage</span>
+                <span class="chip chip-blue">3× Papier toilette</span>
+              </div>
+            </div>
+            <div class="flex items-center justify-between text-xs">
+              <div class="flex items-center gap-3 text-ink-600">
+                <span class="flex items-center gap-1"><ion-icon name="cash" class="text-brand-500"></ion-icon> BEST_PRICE</span>
+                <span class="flex items-center gap-1"><ion-icon name="layers"></ion-icon> Stackable</span>
+              </div>
+              <div class="text-right">
+                <div class="text-ink-500">Prochaine</div>
+                <div class="font-bold text-ink-900">Mar. 28/04</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Card 3 -->
+          <div class="bg-white rounded-2xl p-5 shadow-soft border border-ink-100 card-hover relative overflow-hidden">
+            <div class="absolute top-0 left-0 w-full h-1 bg-emerald-500"></div>
+            <div class="flex items-start justify-between mb-4">
+              <div>
+                <div class="flex items-center gap-2 mb-1">
+                  <span class="chip chip-green"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Active</span>
+                  <span class="chip chip-slate">#REC-028</span>
+                </div>
+                <div class="font-bold text-lg">Boissons grandes surfaces</div>
+                <div class="text-xs text-ink-500">Quotidien · 05:00 – 07:00</div>
+              </div>
+              <label class="relative inline-flex items-center cursor-pointer">
+                <input type="checkbox" class="sr-only peer" checked/>
+                <div class="w-11 h-6 bg-ink-200 peer-checked:bg-brand-500 rounded-full transition peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:h-5 after:w-5 after:transition"></div>
+              </label>
+            </div>
+            <div class="bg-ink-50 rounded-xl p-3 mb-3">
+              <div class="text-[10px] uppercase tracking-wider text-ink-500 mb-2 font-semibold">14 palettes</div>
+              <div class="flex flex-wrap gap-1.5">
+                <span class="chip chip-blue">8× Sodas</span>
+                <span class="chip chip-green">6× Jus de fruits</span>
+              </div>
+            </div>
+            <div class="flex items-center justify-between text-xs">
+              <div class="flex items-center gap-3 text-ink-600">
+                <span class="flex items-center gap-1"><ion-icon name="flash" class="text-flame-500"></ion-icon> BEST_DELAY</span>
+                <span class="flex items-center gap-1 text-ink-400"><ion-icon name="close-circle"></ion-icon> Exclusif</span>
+              </div>
+              <div class="text-right">
+                <div class="text-ink-500">Prochaine</div>
+                <div class="font-bold text-flame-600">Auj. 05:00 ⚡</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Card 4 - paused -->
+          <div class="bg-white rounded-2xl p-5 shadow-soft border border-ink-100 card-hover relative overflow-hidden opacity-70">
+            <div class="absolute top-0 left-0 w-full h-1 bg-ink-300"></div>
+            <div class="flex items-start justify-between mb-4">
+              <div>
+                <div class="flex items-center gap-2 mb-1">
+                  <span class="chip chip-slate"><ion-icon name="pause"></ion-icon> En pause</span>
+                  <span class="chip chip-slate">#REC-019</span>
+                </div>
+                <div class="font-bold text-lg">Produits saisonniers été</div>
+                <div class="text-xs text-ink-500">Jeudi · 08:00 – 10:00</div>
+              </div>
+              <label class="relative inline-flex items-center cursor-pointer">
+                <input type="checkbox" class="sr-only peer"/>
+                <div class="w-11 h-6 bg-ink-200 peer-checked:bg-brand-500 rounded-full transition peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:h-5 after:w-5 after:transition"></div>
+              </label>
+            </div>
+            <div class="bg-ink-50 rounded-xl p-3 mb-3">
+              <div class="text-[10px] uppercase tracking-wider text-ink-500 mb-2 font-semibold">6 palettes</div>
+              <div class="flex flex-wrap gap-1.5">
+                <span class="chip chip-amber">4× Crèmes solaires</span>
+                <span class="chip chip-blue">2× Produits plage</span>
+              </div>
+            </div>
+            <div class="flex items-center justify-between text-xs">
+              <div class="flex items-center gap-3 text-ink-500">
+                <span class="flex items-center gap-1"><ion-icon name="cash"></ion-icon> BEST_PRICE</span>
+              </div>
+              <button class="text-brand-600 font-semibold hover:underline">Réactiver →</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ─── TAB: Nouvelle commande automatisée ───────────────────────── -->
+      <div id="st-tab-new" class="st-tab p-8 hidden">
+        <div class="max-w-5xl mx-auto">
+
+          <!-- Header -->
+          <div class="mb-8" id="wizard-header">
+            <button onclick="stTab('auto')" class="text-xs text-ink-500 hover:text-ink-900 flex items-center gap-1.5 mb-3">
+              <ion-icon name="arrow-back"></ion-icon> Retour aux commandes auto
+            </button>
+            <h2 class="text-3xl font-extrabold tracking-tight">Nouvelle commande automatisée</h2>
+            <p class="text-ink-500 mt-1">Programmez un réassort récurrent — BEXT·Flow générera les commandes aux dates planifiées.</p>
+          </div>
+
+          <!-- WIZARD CARD -->
+          <div id="wizard-card" class="bg-white rounded-2xl p-6 shadow-soft border border-ink-100 mb-6">
+
+            <!-- Dynamic stepper -->
+            <div class="grid grid-cols-4 gap-0 items-start mb-8" id="wizard-stepper">
+              <div data-stepper="1" class="flex flex-col items-start">
+                <div class="flex items-center w-full">
+                  <div class="step-icon w-9 h-9 rounded-full flex items-center justify-center text-sm font-bold">1</div>
+                  <div class="step-bar flex-1 h-1 ml-2 mr-2 rounded-full"></div>
+                </div>
+                <div class="mt-3">
+                  <div class="text-sm font-bold step-label">Articles</div>
+                  <div class="text-xs step-sublabel">Quoi commander ?</div>
+                </div>
+              </div>
+              <div data-stepper="2" class="flex flex-col items-start">
+                <div class="flex items-center w-full">
+                  <div class="step-icon w-9 h-9 rounded-full flex items-center justify-center text-sm font-bold">2</div>
+                  <div class="step-bar flex-1 h-1 ml-2 mr-2 rounded-full"></div>
+                </div>
+                <div class="mt-3">
+                  <div class="text-sm font-bold step-label">Fréquence</div>
+                  <div class="text-xs step-sublabel">Quand ?</div>
+                </div>
+              </div>
+              <div data-stepper="3" class="flex flex-col items-start">
+                <div class="flex items-center w-full">
+                  <div class="step-icon w-9 h-9 rounded-full flex items-center justify-center text-sm font-bold">3</div>
+                  <div class="step-bar flex-1 h-1 ml-2 mr-2 rounded-full"></div>
+                </div>
+                <div class="mt-3">
+                  <div class="text-sm font-bold step-label">Créneau</div>
+                  <div class="text-xs step-sublabel">Quelle heure ?</div>
+                </div>
+              </div>
+              <div data-stepper="4" class="flex flex-col items-start">
+                <div class="flex items-center w-full">
+                  <div class="step-icon w-9 h-9 rounded-full flex items-center justify-center text-sm font-bold">4</div>
+                </div>
+                <div class="mt-3">
+                  <div class="text-sm font-bold step-label">Priorité</div>
+                  <div class="text-xs step-sublabel">Prix ou délai ?</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- ─── STEP 1: Articles ───────────────────────────────────── -->
+            <div data-wstep="1" class="wstep">
+              <div class="grid lg:grid-cols-[1.3fr_1fr] gap-6">
+                <div>
+                  <label class="block text-xs font-semibold text-ink-700 mb-2 uppercase tracking-wider">Nom de la commande</label>
+                  <input value="Réassort frais épicerie" class="input-field mb-5"/>
+
+                  <label class="block text-xs font-semibold text-ink-700 mb-2 uppercase tracking-wider">Articles à commander</label>
+                  <div class="relative mb-3">
+                    <ion-icon name="search" class="absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-400"></ion-icon>
+                    <input placeholder="Rechercher un article du catalogue…" class="input-field pl-10"/>
+                  </div>
+
+                  <div class="bg-ink-50 rounded-xl divide-y divide-white">
+                    <div class="flex items-center gap-3 p-3">
+                      <div class="w-10 h-10 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center font-bold">🍝</div>
+                      <div class="flex-1 min-w-0">
+                        <div class="font-semibold text-sm">Pâtes Barilla 500g × 24</div>
+                        <div class="text-xs text-ink-500">18 kg/palette · 0.6 m³/palette</div>
+                      </div>
+                      <div class="flex items-center gap-2">
+                        <button class="w-7 h-7 rounded-lg bg-white border border-ink-200 hover:bg-ink-100 text-sm">−</button>
+                        <span class="w-10 text-center font-bold">12</span>
+                        <button class="w-7 h-7 rounded-lg bg-white border border-ink-200 hover:bg-ink-100 text-sm">+</button>
+                      </div>
+                      <button class="text-ink-400 hover:text-red-500 ml-2"><ion-icon name="close"></ion-icon></button>
+                    </div>
+                    <div class="flex items-center gap-3 p-3">
+                      <div class="w-10 h-10 rounded-lg bg-blue-100 text-blue-700 flex items-center justify-center font-bold">🥫</div>
+                      <div class="flex-1 min-w-0">
+                        <div class="font-semibold text-sm">Conserves légumes assortis</div>
+                        <div class="text-xs text-ink-500">22 kg/palette · 0.8 m³/palette</div>
+                      </div>
+                      <div class="flex items-center gap-2">
+                        <button class="w-7 h-7 rounded-lg bg-white border border-ink-200 hover:bg-ink-100 text-sm">−</button>
+                        <span class="w-10 text-center font-bold">8</span>
+                        <button class="w-7 h-7 rounded-lg bg-white border border-ink-200 hover:bg-ink-100 text-sm">+</button>
+                      </div>
+                      <button class="text-ink-400 hover:text-red-500 ml-2"><ion-icon name="close"></ion-icon></button>
+                    </div>
+                    <div class="flex items-center gap-3 p-3">
+                      <div class="w-10 h-10 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold">💧</div>
+                      <div class="flex-1 min-w-0">
+                        <div class="font-semibold text-sm">Eau minérale Evian 6×1.5L</div>
+                        <div class="text-xs text-ink-500">15 kg/palette · 0.7 m³/palette</div>
+                      </div>
+                      <div class="flex items-center gap-2">
+                        <button class="w-7 h-7 rounded-lg bg-white border border-ink-200 hover:bg-ink-100 text-sm">−</button>
+                        <span class="w-10 text-center font-bold">3</span>
+                        <button class="w-7 h-7 rounded-lg bg-white border border-ink-200 hover:bg-ink-100 text-sm">+</button>
+                      </div>
+                      <button class="text-ink-400 hover:text-red-500 ml-2"><ion-icon name="close"></ion-icon></button>
+                    </div>
+                    <div class="p-3">
+                      <button class="w-full border-2 border-dashed border-ink-200 hover:border-brand-500 hover:text-brand-600 rounded-lg py-2 text-sm font-semibold text-ink-500 transition flex items-center justify-center gap-1.5">
+                        <ion-icon name="add"></ion-icon> Ajouter un article
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="space-y-4">
+                  <div class="bg-gradient-to-br from-ink-900 to-ink-950 text-white rounded-2xl p-5">
+                    <div class="text-xs uppercase tracking-widest text-ink-300 mb-1">Aperçu chargement</div>
+                    <div class="text-3xl font-extrabold mb-4">23 palettes</div>
+                    <div class="space-y-3 text-sm">
+                      <div>
+                        <div class="flex justify-between text-xs mb-1">
+                          <span class="text-ink-300">Poids total</span>
+                          <span class="font-bold">437 kg</span>
+                        </div>
+                        <div class="h-1.5 bg-white/10 rounded-full overflow-hidden">
+                          <div class="h-full bg-brand-400 rounded-full" style="width:45%"></div>
+                        </div>
+                        <div class="text-[10px] text-ink-400 mt-0.5">sur 1000 kg (MEDIUM)</div>
+                      </div>
+                      <div>
+                        <div class="flex justify-between text-xs mb-1">
+                          <span class="text-ink-300">Volume total</span>
+                          <span class="font-bold">16.8 m³</span>
+                        </div>
+                        <div class="h-1.5 bg-white/10 rounded-full overflow-hidden">
+                          <div class="h-full bg-flame-500 rounded-full" style="width:70%"></div>
+                        </div>
+                        <div class="text-[10px] text-ink-400 mt-0.5">sur 24 m³ (MEDIUM)</div>
+                      </div>
+                    </div>
+                    <div class="border-t border-white/10 mt-4 pt-4 text-xs text-ink-300">
+                      <ion-icon name="information-circle" class="text-brand-400"></ion-icon>
+                      Tient dans <b class="text-white">1 camion MEDIUM</b> compatible zone INDUSTRIAL.
+                    </div>
+                  </div>
+
+                  <div class="bg-brand-50 border border-brand-200 rounded-2xl p-4 text-sm">
+                    <div class="flex gap-2">
+                      <ion-icon name="bulb" class="text-brand-600 text-lg flex-shrink-0 mt-0.5"></ion-icon>
+                      <div>
+                        <div class="font-bold text-brand-900 mb-0.5">Astuce stackable</div>
+                        <p class="text-xs text-brand-800">
+                          Activez le mode stackable : votre camion sera partagé avec d'autres livraisons, ce qui réduit les coûts de <b>18% en moyenne</b>.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- ─── STEP 2: Fréquence ──────────────────────────────────── -->
+            <div data-wstep="2" class="wstep hidden">
+              <div class="mb-6">
+                <h3 class="text-xl font-bold mb-1">À quelle fréquence ?</h3>
+                <p class="text-sm text-ink-500">Définissez la récurrence de génération automatique des commandes.</p>
+              </div>
+
+              <!-- Frequency type -->
+              <label class="block text-xs font-semibold text-ink-700 mb-3 uppercase tracking-wider">Type de récurrence</label>
+              <div class="grid grid-cols-4 gap-3 mb-8">
+                <label class="cursor-pointer">
+                  <input type="radio" name="freq-type" class="peer sr-only"/>
+                  <div class="bg-white border-2 border-ink-100 peer-checked:border-brand-500 peer-checked:bg-brand-50 rounded-xl p-4 transition hover:border-ink-300">
+                    <ion-icon name="sunny" class="text-2xl text-ink-600 peer-checked:text-brand-600 mb-2"></ion-icon>
+                    <div class="font-bold text-sm">Quotidien</div>
+                    <div class="text-xs text-ink-500">Chaque jour</div>
+                  </div>
+                </label>
+                <label class="cursor-pointer">
+                  <input type="radio" name="freq-type" class="peer sr-only" checked/>
+                  <div class="bg-white border-2 border-ink-100 rounded-xl p-4 transition hover:border-ink-300 peer-checked:!border-brand-500 peer-checked:!bg-brand-50 relative">
+                    <ion-icon name="calendar" class="text-2xl text-brand-600 mb-2"></ion-icon>
+                    <div class="font-bold text-sm">Hebdomadaire</div>
+                    <div class="text-xs text-ink-500">Jours choisis</div>
+                    <div class="absolute top-2 right-2 w-5 h-5 rounded-full bg-brand-500 text-white flex items-center justify-center"><ion-icon name="checkmark" class="text-xs"></ion-icon></div>
+                  </div>
+                </label>
+                <label class="cursor-pointer">
+                  <input type="radio" name="freq-type" class="peer sr-only"/>
+                  <div class="bg-white border-2 border-ink-100 peer-checked:border-brand-500 peer-checked:bg-brand-50 rounded-xl p-4 transition hover:border-ink-300">
+                    <ion-icon name="sync" class="text-2xl text-ink-600 mb-2"></ion-icon>
+                    <div class="font-bold text-sm">Bi-hebdo</div>
+                    <div class="text-xs text-ink-500">1 semaine / 2</div>
+                  </div>
+                </label>
+                <label class="cursor-pointer">
+                  <input type="radio" name="freq-type" class="peer sr-only"/>
+                  <div class="bg-white border-2 border-ink-100 peer-checked:border-brand-500 peer-checked:bg-brand-50 rounded-xl p-4 transition hover:border-ink-300">
+                    <ion-icon name="calendar-clear" class="text-2xl text-ink-600 mb-2"></ion-icon>
+                    <div class="font-bold text-sm">Mensuel</div>
+                    <div class="text-xs text-ink-500">Date fixe</div>
+                  </div>
+                </label>
+              </div>
+
+              <!-- Days of week -->
+              <label class="block text-xs font-semibold text-ink-700 mb-3 uppercase tracking-wider">Jours de livraison</label>
+              <div class="flex gap-2 mb-8">
+                <button class="flex-1 py-3 rounded-xl bg-brand-500 text-white font-bold text-sm shadow-brand-glow">Lun</button>
+                <button class="flex-1 py-3 rounded-xl bg-white border border-ink-200 text-ink-500 hover:border-ink-400 font-bold text-sm">Mar</button>
+                <button class="flex-1 py-3 rounded-xl bg-brand-500 text-white font-bold text-sm shadow-brand-glow">Mer</button>
+                <button class="flex-1 py-3 rounded-xl bg-white border border-ink-200 text-ink-500 hover:border-ink-400 font-bold text-sm">Jeu</button>
+                <button class="flex-1 py-3 rounded-xl bg-brand-500 text-white font-bold text-sm shadow-brand-glow">Ven</button>
+                <button class="flex-1 py-3 rounded-xl bg-white border border-ink-200 text-ink-400 hover:border-ink-400 font-bold text-sm opacity-60">Sam</button>
+                <button class="flex-1 py-3 rounded-xl bg-white border border-ink-200 text-ink-400 hover:border-ink-400 font-bold text-sm opacity-60">Dim</button>
+              </div>
+
+              <!-- Date range -->
+              <div class="grid grid-cols-2 gap-4 mb-6">
+                <div>
+                  <label class="block text-xs font-semibold text-ink-700 mb-2 uppercase tracking-wider">Date de début</label>
+                  <div class="relative">
+                    <ion-icon name="calendar" class="absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-400"></ion-icon>
+                    <input type="text" value="24 avril 2026" class="input-field pl-10"/>
+                  </div>
+                </div>
+                <div>
+                  <div class="flex items-center justify-between mb-2">
+                    <label class="block text-xs font-semibold text-ink-700 uppercase tracking-wider">Date de fin</label>
+                    <label class="text-xs text-ink-500 flex items-center gap-1.5 cursor-pointer">
+                      <input type="checkbox" class="w-3.5 h-3.5 accent-brand-500" checked/>
+                      Sans fin
+                    </label>
+                  </div>
+                  <div class="relative">
+                    <ion-icon name="infinite" class="absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-400"></ion-icon>
+                    <input type="text" value="Indéfinie" disabled class="input-field pl-10 bg-ink-50 text-ink-400"/>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Preview next occurrences -->
+              <div class="bg-gradient-to-br from-brand-50 to-white border border-brand-100 rounded-2xl p-5">
+                <div class="flex items-center justify-between mb-4">
+                  <div>
+                    <div class="text-xs uppercase tracking-widest text-brand-700 font-semibold">Aperçu des 4 prochaines exécutions</div>
+                    <div class="text-sm text-ink-600 mt-0.5">Lundi · Mercredi · Vendredi à partir du 24/04/2026</div>
+                  </div>
+                  <ion-icon name="calendar" class="text-4xl text-brand-500/40"></ion-icon>
+                </div>
+                <div class="grid grid-cols-4 gap-3">
+                  <div class="bg-white rounded-xl p-3 border border-brand-200">
+                    <div class="text-[10px] uppercase tracking-wider text-ink-500 font-semibold">Prochaine</div>
+                    <div class="font-extrabold text-xl">24</div>
+                    <div class="text-xs text-ink-600">avril · ven.</div>
+                  </div>
+                  <div class="bg-white rounded-xl p-3 border border-ink-100">
+                    <div class="text-[10px] uppercase tracking-wider text-ink-500 font-semibold">+1</div>
+                    <div class="font-extrabold text-xl">27</div>
+                    <div class="text-xs text-ink-600">avril · lun.</div>
+                  </div>
+                  <div class="bg-white rounded-xl p-3 border border-ink-100">
+                    <div class="text-[10px] uppercase tracking-wider text-ink-500 font-semibold">+2</div>
+                    <div class="font-extrabold text-xl">29</div>
+                    <div class="text-xs text-ink-600">avril · mer.</div>
+                  </div>
+                  <div class="bg-white rounded-xl p-3 border border-ink-100">
+                    <div class="text-[10px] uppercase tracking-wider text-ink-500 font-semibold">+3</div>
+                    <div class="font-extrabold text-xl">01</div>
+                    <div class="text-xs text-ink-600">mai · ven.</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- ─── STEP 3: Créneau horaire ────────────────────────────── -->
+            <div data-wstep="3" class="wstep hidden">
+              <div class="mb-6">
+                <h3 class="text-xl font-bold mb-1">Quel créneau horaire ?</h3>
+                <p class="text-sm text-ink-500">Le créneau doit être compatible avec les plages de livraison acceptées par votre magasin.</p>
+              </div>
+
+              <div class="grid lg:grid-cols-[1fr_1fr] gap-6 mb-6">
+                <div>
+                  <label class="block text-xs font-semibold text-ink-700 mb-2 uppercase tracking-wider">Début de créneau</label>
+                  <div class="relative mb-4">
+                    <ion-icon name="time" class="absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-400"></ion-icon>
+                    <input type="text" value="06:00" class="input-field pl-10 font-mono text-lg"/>
+                  </div>
+                  <label class="block text-xs font-semibold text-ink-700 mb-2 uppercase tracking-wider">Fin de créneau</label>
+                  <div class="relative">
+                    <ion-icon name="time" class="absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-400"></ion-icon>
+                    <input type="text" value="08:00" class="input-field pl-10 font-mono text-lg"/>
+                  </div>
+                  <div class="mt-4 text-sm text-ink-600 flex items-center gap-2">
+                    <ion-icon name="hourglass" class="text-brand-500"></ion-icon>
+                    Durée du créneau : <b>2h00</b>
+                  </div>
+                </div>
+
+                <!-- Validation badge -->
+                <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-5 flex gap-3">
+                  <div class="w-12 h-12 rounded-xl bg-emerald-500 text-white flex items-center justify-center flex-shrink-0">
+                    <ion-icon name="checkmark-circle" class="text-2xl"></ion-icon>
+                  </div>
+                  <div>
+                    <div class="font-bold text-emerald-900 mb-1">Créneau compatible ✓</div>
+                    <p class="text-xs text-emerald-800 leading-relaxed">
+                      Le créneau <b>06:00 — 08:00</b> est inclus dans les plages acceptées par Carrefour Ivry pour les jours choisis (Lun · Mer · Ven).
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Timeline visualisation -->
+              <div class="bg-white border border-ink-100 rounded-2xl p-5">
+                <div class="flex items-center justify-between mb-4">
+                  <div class="font-bold text-sm">Plages de livraison — Carrefour Ivry</div>
+                  <div class="flex items-center gap-3 text-xs">
+                    <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-brand-100"></span> Plages magasin</span>
+                    <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-flame-500"></span> Votre créneau</span>
+                  </div>
+                </div>
+
+                <!-- Timeline rows for each selected day -->
+                <div class="space-y-3">
+                  <!-- Lundi -->
+                  <div class="flex items-center gap-3">
+                    <div class="w-12 text-xs font-bold text-ink-700">LUN</div>
+                    <div class="flex-1 relative h-8 bg-ink-50 rounded-lg overflow-hidden">
+                      <!-- Store slots -->
+                      <div class="absolute top-0 bottom-0 bg-brand-100 rounded" style="left:20.8%; width:16.6%"></div>
+                      <div class="absolute top-0 bottom-0 bg-brand-100 rounded" style="left:54.1%; width:12.5%"></div>
+                      <!-- Chosen slot -->
+                      <div class="absolute top-0 bottom-0 bg-flame-500 rounded border-2 border-flame-600" style="left:25%; width:8.3%"></div>
+                    </div>
+                    <div class="w-20 text-right text-xs font-mono text-ink-600">06:00–08:00</div>
+                  </div>
+                  <!-- Mercredi -->
+                  <div class="flex items-center gap-3">
+                    <div class="w-12 text-xs font-bold text-ink-700">MER</div>
+                    <div class="flex-1 relative h-8 bg-ink-50 rounded-lg overflow-hidden">
+                      <div class="absolute top-0 bottom-0 bg-brand-100 rounded" style="left:20.8%; width:16.6%"></div>
+                      <div class="absolute top-0 bottom-0 bg-brand-100 rounded" style="left:58.3%; width:8.3%"></div>
+                      <div class="absolute top-0 bottom-0 bg-flame-500 rounded border-2 border-flame-600" style="left:25%; width:8.3%"></div>
+                    </div>
+                    <div class="w-20 text-right text-xs font-mono text-ink-600">06:00–08:00</div>
+                  </div>
+                  <!-- Vendredi -->
+                  <div class="flex items-center gap-3">
+                    <div class="w-12 text-xs font-bold text-ink-700">VEN</div>
+                    <div class="flex-1 relative h-8 bg-ink-50 rounded-lg overflow-hidden">
+                      <div class="absolute top-0 bottom-0 bg-brand-100 rounded" style="left:20.8%; width:16.6%"></div>
+                      <div class="absolute top-0 bottom-0 bg-brand-100 rounded" style="left:54.1%; width:12.5%"></div>
+                      <div class="absolute top-0 bottom-0 bg-flame-500 rounded border-2 border-flame-600" style="left:25%; width:8.3%"></div>
+                    </div>
+                    <div class="w-20 text-right text-xs font-mono text-ink-600">06:00–08:00</div>
+                  </div>
+
+                  <!-- Hour axis -->
+                  <div class="flex items-center gap-3">
+                    <div class="w-12"></div>
+                    <div class="flex-1 flex justify-between text-[10px] text-ink-400 font-mono px-0.5">
+                      <span>00h</span><span>04h</span><span>08h</span><span>12h</span><span>16h</span><span>20h</span><span>24h</span>
+                    </div>
+                    <div class="w-20"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- ─── STEP 4: Priorité + Récap ───────────────────────────── -->
+            <div data-wstep="4" class="wstep hidden">
+              <div class="mb-6">
+                <h3 class="text-xl font-bold mb-1">Priorité et récapitulatif</h3>
+                <p class="text-sm text-ink-500">Choisissez votre stratégie d'optimisation, puis activez la commande.</p>
+              </div>
+
+              <!-- Priority selector -->
+              <label class="block text-xs font-semibold text-ink-700 mb-3 uppercase tracking-wider">Stratégie d'optimisation</label>
+              <div class="grid grid-cols-2 gap-4 mb-6">
+                <label class="cursor-pointer">
+                  <input type="radio" name="priority" class="peer sr-only"/>
+                  <div class="bg-white border-2 border-ink-100 peer-checked:border-brand-500 peer-checked:bg-brand-50 rounded-2xl p-5 transition hover:border-ink-300 relative">
+                    <div class="w-10 h-10 rounded-xl bg-brand-500/10 text-brand-600 flex items-center justify-center mb-3"><ion-icon name="cash" class="text-xl"></ion-icon></div>
+                    <div class="font-bold mb-1">BEST_PRICE</div>
+                    <p class="text-xs text-ink-600 leading-relaxed">Mutualisation maximale du camion, créneaux flexibles. Coût réduit — délai légèrement allongé.</p>
+                    <div class="flex items-center gap-2 mt-3 text-xs text-brand-700 font-semibold">
+                      <ion-icon name="trending-down"></ion-icon> Économie estimée ~18%
+                    </div>
+                  </div>
+                </label>
+                <label class="cursor-pointer">
+                  <input type="radio" name="priority" class="peer sr-only" checked/>
+                  <div class="bg-white border-2 border-ink-100 rounded-2xl p-5 transition hover:border-ink-300 peer-checked:!border-flame-500 peer-checked:!bg-flame-500/5 relative">
+                    <div class="absolute top-3 right-3 w-6 h-6 rounded-full bg-flame-500 text-white flex items-center justify-center"><ion-icon name="checkmark"></ion-icon></div>
+                    <div class="w-10 h-10 rounded-xl bg-flame-500/10 text-flame-600 flex items-center justify-center mb-3"><ion-icon name="flash" class="text-xl"></ion-icon></div>
+                    <div class="font-bold mb-1">BEST_DELAY</div>
+                    <p class="text-xs text-ink-600 leading-relaxed">Créneau prioritaire, camion dédié si nécessaire. Arrivée garantie — surcoût potentiel.</p>
+                    <div class="flex items-center gap-2 mt-3 text-xs text-flame-600 font-semibold">
+                      <ion-icon name="flash"></ion-icon> Livraison garantie à l'heure
+                    </div>
+                  </div>
+                </label>
+              </div>
+
+              <!-- Stackable toggle -->
+              <div class="bg-white border border-ink-100 rounded-2xl p-4 mb-6 flex items-center gap-4">
+                <div class="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center">
+                  <ion-icon name="layers" class="text-xl"></ion-icon>
+                </div>
+                <div class="flex-1">
+                  <div class="font-bold text-sm">Mode stackable</div>
+                  <div class="text-xs text-ink-500">Autoriser le partage du camion avec d'autres livraisons d'autres magasins.</div>
+                </div>
+                <label class="relative inline-flex items-center cursor-pointer">
+                  <input type="checkbox" class="sr-only peer" checked/>
+                  <div class="w-12 h-7 bg-ink-200 peer-checked:bg-brand-500 rounded-full transition peer-checked:after:translate-x-5 after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:h-6 after:w-6 after:transition after:shadow"></div>
+                </label>
+              </div>
+
+              <!-- RÉCAPITULATIF COMPLET -->
+              <div class="bg-gradient-to-br from-ink-900 to-ink-950 text-white rounded-2xl p-6">
+                <div class="flex items-center gap-2 mb-5">
+                  <ion-icon name="document-text" class="text-brand-400 text-xl"></ion-icon>
+                  <div class="font-bold text-lg">Récapitulatif</div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-x-8 gap-y-4 text-sm">
+                  <div>
+                    <div class="text-xs uppercase tracking-wider text-ink-400 font-semibold mb-1">Nom</div>
+                    <div class="font-bold">Réassort frais épicerie</div>
+                  </div>
+                  <div>
+                    <div class="text-xs uppercase tracking-wider text-ink-400 font-semibold mb-1">Magasin</div>
+                    <div class="font-bold">Carrefour Ivry · INDUSTRIAL</div>
+                  </div>
+                  <div class="col-span-2">
+                    <div class="text-xs uppercase tracking-wider text-ink-400 font-semibold mb-1.5">Articles</div>
+                    <div class="flex flex-wrap gap-1.5">
+                      <span class="chip chip-amber">12× Pâtes</span>
+                      <span class="chip chip-blue">8× Conserves</span>
+                      <span class="chip chip-green">3× Eau minérale</span>
+                      <span class="text-xs text-ink-400 ml-1">23 palettes · 437 kg · 16.8 m³</span>
+                    </div>
+                  </div>
+                  <div>
+                    <div class="text-xs uppercase tracking-wider text-ink-400 font-semibold mb-1">Récurrence</div>
+                    <div class="font-bold">Hebdomadaire · Lun · Mer · Ven</div>
+                  </div>
+                  <div>
+                    <div class="text-xs uppercase tracking-wider text-ink-400 font-semibold mb-1">Créneau</div>
+                    <div class="font-bold font-mono">06:00 — 08:00</div>
+                  </div>
+                  <div>
+                    <div class="text-xs uppercase tracking-wider text-ink-400 font-semibold mb-1">Début</div>
+                    <div class="font-bold">24 avril 2026 · sans fin</div>
+                  </div>
+                  <div>
+                    <div class="text-xs uppercase tracking-wider text-ink-400 font-semibold mb-1">Priorité</div>
+                    <div class="font-bold flex items-center gap-1.5"><ion-icon name="flash" class="text-flame-500"></ion-icon> BEST_DELAY + stackable</div>
+                  </div>
+                </div>
+
+                <div class="border-t border-white/10 mt-5 pt-5 flex items-center justify-between">
+                  <div class="flex items-center gap-2 text-xs text-ink-300">
+                    <ion-icon name="information-circle" class="text-brand-400"></ion-icon>
+                    Première exécution : <b class="text-white">vendredi 24 avril — 06:00</b>
+                  </div>
+                  <div class="text-right">
+                    <div class="text-xs text-ink-400">Coût estimé / exécution</div>
+                    <div class="font-extrabold text-xl">~310 €</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- ─── NAVIGATION BUTTONS ─────────────────────────────────── -->
+            <div class="flex items-center justify-between pt-6 mt-8 border-t border-ink-100">
+              <button id="wizard-prev" onclick="wizardPrev()" class="text-sm font-semibold text-ink-600 hover:text-ink-900 flex items-center gap-1.5 transition disabled:opacity-30 disabled:cursor-not-allowed">
+                <ion-icon name="arrow-back"></ion-icon> <span id="wizard-prev-label">Annuler</span>
+              </button>
+              <div class="flex items-center gap-2 text-xs text-ink-500">
+                <span id="wizard-progress-label">Étape 1 sur 4</span>
+                <div class="flex gap-1" id="wizard-dots">
+                  <span class="w-6 h-1 rounded-full bg-brand-500"></span>
+                  <span class="w-6 h-1 rounded-full bg-ink-200"></span>
+                  <span class="w-6 h-1 rounded-full bg-ink-200"></span>
+                  <span class="w-6 h-1 rounded-full bg-ink-200"></span>
+                </div>
+              </div>
+              <button id="wizard-next" onclick="wizardNext()" class="bg-ink-900 hover:bg-ink-950 text-white text-sm font-semibold px-5 py-2.5 rounded-xl flex items-center gap-1.5 transition">
+                <span id="wizard-next-label">Étape suivante</span>
+                <ion-icon id="wizard-next-icon" name="arrow-forward"></ion-icon>
+              </button>
+            </div>
+          </div>
+
+          <!-- ─── SUCCESS SCREEN ──────────────────────────────────────── -->
+          <div id="wizard-success" class="hidden bg-white rounded-2xl p-12 shadow-soft border border-ink-100 text-center relative overflow-hidden">
+            <div class="absolute inset-x-0 top-0 h-40 bg-gradient-to-b from-emerald-500/10 to-transparent"></div>
+            <div class="relative">
+              <div class="w-20 h-20 rounded-full bg-emerald-500 text-white flex items-center justify-center mx-auto mb-6 shadow-lg" style="box-shadow: 0 8px 32px rgba(16, 185, 129, 0.4);">
+                <ion-icon name="checkmark" class="text-4xl"></ion-icon>
+              </div>
+              <h2 class="text-3xl font-extrabold tracking-tight mb-2">Commande récurrente activée !</h2>
+              <p class="text-ink-500 max-w-md mx-auto mb-8">
+                <b>Réassort frais épicerie</b> est programmée. La prochaine livraison sera générée automatiquement pour le <b>vendredi 24 avril à 06:00</b>.
+              </p>
+
+              <!-- Summary chips -->
+              <div class="flex flex-wrap gap-2 justify-center max-w-lg mx-auto mb-8">
+                <span class="chip chip-blue"><ion-icon name="cube"></ion-icon> 23 palettes</span>
+                <span class="chip chip-slate"><ion-icon name="calendar"></ion-icon> Lun · Mer · Ven</span>
+                <span class="chip chip-slate"><ion-icon name="time"></ion-icon> 06:00–08:00</span>
+                <span class="chip chip-flame"><ion-icon name="flash"></ion-icon> BEST_DELAY</span>
+                <span class="chip chip-green"><ion-icon name="layers"></ion-icon> Stackable</span>
+              </div>
+
+              <!-- ID badge -->
+              <div class="inline-flex items-center gap-2 bg-ink-50 rounded-xl px-4 py-2 mb-8 font-mono text-xs text-ink-600">
+                <ion-icon name="pricetag" class="text-brand-500"></ion-icon>
+                Identifiant : <b class="text-ink-900">REC-2026-0148</b>
+              </div>
+
+              <!-- Actions -->
+              <div class="flex items-center justify-center gap-3">
+                <button onclick="wizardReset()" class="bg-white border border-ink-200 hover:bg-ink-50 text-ink-900 text-sm font-semibold px-5 py-3 rounded-xl flex items-center gap-1.5 transition">
+                  <ion-icon name="add"></ion-icon> Créer une autre
+                </button>
+                <button onclick="stTab('auto')" class="bg-ink-900 hover:bg-ink-950 text-white text-sm font-semibold px-5 py-3 rounded-xl flex items-center gap-1.5 transition">
+                  Voir mes commandes auto <ion-icon name="arrow-forward"></ion-icon>
+                </button>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+            <!-- ─── TAB: Mes livraisons ──────────────────────────────────────── -->
+      <div id="st-tab-deliveries" class="st-tab p-8 hidden">
+        <div class="mb-8 flex items-center justify-between">
+          <div>
+            <h2 class="text-2xl font-bold">Mes livraisons</h2>
+            <p class="text-sm text-ink-500">Suivi temps immédiat des livraisons vers Carrefour Ivry</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <div class="flex bg-white border border-ink-100 rounded-xl p-1 text-xs font-medium">
+              <button class="px-3 py-1.5 rounded-lg bg-ink-900 text-white">Aujourd'hui</button>
+              <button class="px-3 py-1.5 rounded-lg text-ink-600">7 jours</button>
+              <button class="px-3 py-1.5 rounded-lg text-ink-600">30 jours</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Live timeline -->
+        <div class="grid grid-cols-[1fr_320px] gap-6">
+          <div class="space-y-3">
+            <!-- In delivery -->
+            <div class="bg-white rounded-2xl p-5 shadow-soft border border-ink-100 border-l-4 border-l-flame-500">
+              <div class="flex items-center justify-between mb-4">
+                <div class="flex items-center gap-3">
+                  <div class="w-11 h-11 rounded-xl bg-flame-500 text-white flex items-center justify-center truck-roll">
+                    <ion-icon name="bus" class="text-xl"></ion-icon>
+                  </div>
+                  <div>
+                    <div class="flex items-center gap-2">
+                      <div class="font-bold">Réassort frais épicerie</div>
+                      <span class="chip chip-flame"><span class="w-1.5 h-1.5 rounded-full bg-flame-500 pulse-dot"></span> En route</span>
+                    </div>
+                    <div class="text-xs text-ink-500 mt-0.5 font-mono">#DLV-0042 · 23 palettes · CAMION-1821</div>
+                  </div>
+                </div>
+                <div class="text-right">
+                  <div class="text-xs text-ink-500">Arrivée estimée</div>
+                  <div class="font-extrabold text-xl text-flame-600">07:18</div>
+                </div>
+              </div>
+
+              <!-- Stepper -->
+              <div class="grid grid-cols-3 gap-0 items-start mb-4">
+                <div class="step-done flex flex-col items-start">
+                  <div class="flex items-center w-full">
+                    <div class="step-icon w-8 h-8 rounded-full flex items-center justify-center text-xs"><ion-icon name="checkmark"></ion-icon></div>
+                    <div class="step-bar flex-1 h-1 ml-2 mr-2 rounded-full"></div>
+                  </div>
+                  <div class="mt-2">
+                    <div class="text-xs font-bold text-brand-600">Chargé à Rungis</div>
+                    <div class="text-[11px] text-ink-500">06:14</div>
+                  </div>
+                </div>
+                <div class="step-current flex flex-col items-start">
+                  <div class="flex items-center w-full">
+                    <div class="step-icon w-8 h-8 rounded-full flex items-center justify-center text-xs"><ion-icon name="rocket"></ion-icon></div>
+                    <div class="step-bar flex-1 h-1 ml-2 mr-2 rounded-full"></div>
+                  </div>
+                  <div class="mt-2">
+                    <div class="text-xs font-bold text-flame-600">En route</div>
+                    <div class="text-[11px] text-ink-500">Départ 06:38</div>
+                  </div>
+                </div>
+                <div class="step-pending flex flex-col items-start">
+                  <div class="flex items-center w-full">
+                    <div class="step-icon w-8 h-8 rounded-full flex items-center justify-center text-xs"><ion-icon name="flag"></ion-icon></div>
+                  </div>
+                  <div class="mt-2">
+                    <div class="text-xs font-bold text-ink-400">Arrivée Carrefour</div>
+                    <div class="text-[11px] text-ink-400">ETA 07:18</div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Live progress -->
+              <div class="mb-3">
+                <div class="flex justify-between text-[11px] text-ink-500 mb-1.5">
+                  <span class="font-semibold">Rungis</span>
+                  <span class="font-semibold text-flame-600">🚚 58% · Porte de Choisy</span>
+                  <span class="font-semibold">Carrefour Ivry</span>
+                </div>
+                <div class="h-2 bg-ink-100 rounded-full overflow-hidden relative">
+                  <div class="h-full bg-gradient-to-r from-brand-500 to-flame-500 rounded-full" style="width:58%"></div>
+                  <div class="absolute top-1/2 -translate-y-1/2 w-4 h-4 bg-white rounded-full border-2 border-flame-500 shadow" style="left: calc(58% - 8px)"></div>
+                </div>
+              </div>
+
+              <div class="flex items-center justify-between pt-3 border-t border-ink-100 text-xs">
+                <div class="flex items-center gap-3 text-ink-600">
+                  <span class="flex items-center gap-1"><ion-icon name="person"></ion-icon> J. Petit</span>
+                  <span class="flex items-center gap-1"><ion-icon name="call"></ion-icon> 06 12 34 56 78</span>
+                </div>
+                <button class="text-brand-600 font-semibold hover:underline">Voir carte →</button>
+              </div>
+            </div>
+
+            <!-- Being loaded -->
+            <div class="bg-white rounded-2xl p-5 shadow-soft border border-ink-100 border-l-4 border-l-brand-500">
+              <div class="flex items-center justify-between mb-4">
+                <div class="flex items-center gap-3">
+                  <div class="w-11 h-11 rounded-xl bg-brand-500 text-white flex items-center justify-center">
+                    <ion-icon name="cube" class="text-xl"></ion-icon>
+                  </div>
+                  <div>
+                    <div class="flex items-center gap-2">
+                      <div class="font-bold">Boissons grandes surfaces</div>
+                      <span class="chip chip-blue"><span class="w-1.5 h-1.5 rounded-full bg-brand-500 pulse-dot"></span> Chargement</span>
+                    </div>
+                    <div class="text-xs text-ink-500 mt-0.5 font-mono">#DLV-0045 · 14 palettes · quai 3 · Rungis</div>
+                  </div>
+                </div>
+                <div class="text-right">
+                  <div class="text-xs text-ink-500">Départ prévu</div>
+                  <div class="font-extrabold text-xl text-brand-600">08:30</div>
+                </div>
+              </div>
+              <div class="grid grid-cols-3 gap-0 items-start mb-4">
+                <div class="step-current flex flex-col items-start">
+                  <div class="flex items-center w-full">
+                    <div class="step-icon w-8 h-8 rounded-full flex items-center justify-center text-xs"><ion-icon name="cube"></ion-icon></div>
+                    <div class="step-bar flex-1 h-1 ml-2 mr-2 rounded-full"></div>
+                  </div>
+                  <div class="mt-2">
+                    <div class="text-xs font-bold text-flame-600">Chargement quai 3</div>
+                    <div class="text-[11px] text-ink-500">depuis 08:02</div>
+                  </div>
+                </div>
+                <div class="step-pending flex flex-col items-start">
+                  <div class="flex items-center w-full">
+                    <div class="step-icon w-8 h-8 rounded-full flex items-center justify-center text-xs"><ion-icon name="rocket"></ion-icon></div>
+                    <div class="step-bar flex-1 h-1 ml-2 mr-2 rounded-full"></div>
+                  </div>
+                  <div class="mt-2">
+                    <div class="text-xs font-bold text-ink-400">Départ</div>
+                    <div class="text-[11px] text-ink-400">08:30</div>
+                  </div>
+                </div>
+                <div class="step-pending flex flex-col items-start">
+                  <div class="flex items-center w-full">
+                    <div class="step-icon w-8 h-8 rounded-full flex items-center justify-center text-xs"><ion-icon name="flag"></ion-icon></div>
+                  </div>
+                  <div class="mt-2">
+                    <div class="text-xs font-bold text-ink-400">Arrivée</div>
+                    <div class="text-[11px] text-ink-400">ETA 09:35</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Delivered -->
+            <div class="bg-white rounded-2xl p-5 shadow-soft border border-ink-100 border-l-4 border-l-emerald-500 opacity-90">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                  <div class="w-11 h-11 rounded-xl bg-emerald-500 text-white flex items-center justify-center">
+                    <ion-icon name="checkmark-circle" class="text-xl"></ion-icon>
+                  </div>
+                  <div>
+                    <div class="flex items-center gap-2">
+                      <div class="font-bold">Rayon hygiène</div>
+                      <span class="chip chip-green">Livrée hier</span>
+                    </div>
+                    <div class="text-xs text-ink-500 mt-0.5 font-mono">#DLV-0029 · 8 palettes</div>
+                  </div>
+                </div>
+                <div class="text-right">
+                  <div class="text-xs text-ink-500">Arrivée</div>
+                  <div class="font-bold">22/04 · 09:18</div>
+                </div>
+              </div>
+              <div class="mt-3 pt-3 border-t border-ink-100 flex items-center justify-between text-xs">
+                <div class="flex items-center gap-3 text-ink-600">
+                  <span class="flex items-center gap-1 text-emerald-600 font-semibold"><ion-icon name="camera"></ion-icon> Preuve photo + GPS validée</span>
+                </div>
+                <button class="text-brand-600 font-semibold hover:underline">Voir preuve →</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right: summary -->
+          <div class="space-y-4">
+            <!-- Next up -->
+            <div class="bg-white rounded-2xl p-5 shadow-soft border border-ink-100">
+              <div class="text-xs uppercase tracking-wider text-ink-500 font-semibold mb-3">Prochaine livraison</div>
+              <div class="flex items-center gap-3 mb-4">
+                <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-flame-500 to-flame-600 text-white flex items-center justify-center">
+                  <ion-icon name="time" class="text-2xl"></ion-icon>
+                </div>
+                <div>
+                  <div class="font-extrabold text-2xl">Dans 48 min</div>
+                  <div class="text-xs text-ink-500">Réassort frais épicerie</div>
+                </div>
+              </div>
+              <div class="space-y-2 text-sm">
+                <div class="flex justify-between"><span class="text-ink-500">Arrivée</span><span class="font-semibold">07:18</span></div>
+                <div class="flex justify-between"><span class="text-ink-500">Palettes</span><span class="font-semibold">23</span></div>
+                <div class="flex justify-between"><span class="text-ink-500">Chauffeur</span><span class="font-semibold">J. Petit</span></div>
+                <div class="flex justify-between"><span class="text-ink-500">Camion</span><span class="font-mono">CAMION-1821</span></div>
+              </div>
+              <button class="w-full mt-4 bg-ink-50 hover:bg-ink-100 text-sm font-semibold py-2.5 rounded-xl transition flex items-center justify-center gap-1.5">
+                <ion-icon name="call"></ion-icon> Contacter le chauffeur
+              </button>
+            </div>
+
+            <!-- Stats -->
+            <div class="bg-gradient-to-br from-ink-900 to-ink-950 text-white rounded-2xl p-5">
+              <div class="text-xs uppercase tracking-widest text-ink-300 mb-3">Ce mois-ci</div>
+              <div class="grid grid-cols-2 gap-4">
+                <div>
+                  <div class="text-3xl font-extrabold">18</div>
+                  <div class="text-xs text-ink-300">Livraisons</div>
+                </div>
+                <div>
+                  <div class="text-3xl font-extrabold">142</div>
+                  <div class="text-xs text-ink-300">Palettes</div>
+                </div>
+                <div>
+                  <div class="text-3xl font-extrabold text-emerald-400">97%</div>
+                  <div class="text-xs text-ink-300">À l'heure</div>
+                </div>
+                <div>
+                  <div class="text-3xl font-extrabold text-brand-400">0</div>
+                  <div class="text-xs text-ink-300">Échec</div>
+                </div>
+              </div>
+              <div class="mt-4 pt-4 border-t border-white/10 text-xs text-ink-300">
+                <ion-icon name="trending-up" class="text-emerald-400"></ion-icon>
+                +12% vs mois précédent
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════════════════ -->
+<!-- SCRIPTS                                                                  -->
+<!-- ═══════════════════════════════════════════════════════════════════════ -->
+<script>
+  function goTo(view) {
+    document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+    document.getElementById('view-' + view).classList.add('active');
+    window.scrollTo(0, 0);
+  }
+  document.querySelectorAll('[data-goto]').forEach(el => {
+    el.addEventListener('click', () => goTo(el.dataset.goto));
+  });
+
+  // Warehouse tabs
+  function whTab(name) {
+    document.querySelectorAll('.wh-tab').forEach(t => t.classList.add('hidden'));
+    document.getElementById('wh-tab-' + name).classList.remove('hidden');
+    document.querySelectorAll('[data-wh-tab]').forEach(el => {
+      el.classList.toggle('active', el.dataset.whTab === name);
+    });
+  }
+
+  // Store tabs
+  function stTab(name) {
+    document.querySelectorAll('.st-tab').forEach(t => t.classList.add('hidden'));
+    document.getElementById('st-tab-' + name).classList.remove('hidden');
+    document.querySelectorAll('[data-st-tab]').forEach(el => {
+      el.classList.toggle('active', el.dataset.stTab === name);
+    });
+    if (name === 'new') wizardReset();
+  }
+
+  // ─── Multi-step wizard logic ───────────────────────────────────────
+  let currentStep = 1;
+  const totalSteps = 4;
+
+  function updateWizard() {
+    // Show the active step, hide others
+    document.querySelectorAll('.wstep').forEach(s => s.classList.add('hidden'));
+    const active = document.querySelector('[data-wstep="' + currentStep + '"]');
+    if (active) {
+      active.classList.remove('hidden');
+      // trigger rise animation
+      active.classList.remove('view-active');
+      void active.offsetWidth;
+      active.classList.add('view-active');
+    }
+
+    // Update stepper visual state
+    document.querySelectorAll('[data-stepper]').forEach(el => {
+      const n = parseInt(el.dataset.stepper, 10);
+      el.classList.remove('step-done', 'step-current', 'step-pending');
+      const label = el.querySelector('.step-label');
+      const sublabel = el.querySelector('.step-sublabel');
+      if (n < currentStep) {
+        el.classList.add('step-done');
+        if (label) label.classList.remove('text-ink-500');
+        if (sublabel) sublabel.classList.remove('text-ink-400');
+        // Put a checkmark in completed steps
+        const icon = el.querySelector('.step-icon');
+        if (icon) icon.innerHTML = '<ion-icon name="checkmark"></ion-icon>';
+      } else if (n === currentStep) {
+        el.classList.add('step-current');
+        if (label) label.classList.remove('text-ink-500');
+        if (sublabel) sublabel.classList.remove('text-ink-400');
+        const icon = el.querySelector('.step-icon');
+        if (icon) icon.textContent = String(n);
+      } else {
+        el.classList.add('step-pending');
+        if (label) label.classList.add('text-ink-500');
+        if (sublabel) sublabel.classList.add('text-ink-400');
+        const icon = el.querySelector('.step-icon');
+        if (icon) icon.textContent = String(n);
+      }
+    });
+
+    // Update progress dots
+    const dots = document.querySelectorAll('#wizard-dots span');
+    dots.forEach((d, i) => {
+      d.classList.toggle('bg-brand-500', i < currentStep);
+      d.classList.toggle('bg-ink-200', i >= currentStep);
+    });
+    const progressLabel = document.getElementById('wizard-progress-label');
+    if (progressLabel) progressLabel.textContent = 'Étape ' + currentStep + ' sur ' + totalSteps;
+
+    // Update buttons
+    const prevLabel = document.getElementById('wizard-prev-label');
+    if (prevLabel) prevLabel.textContent = currentStep === 1 ? 'Annuler' : 'Retour';
+
+    const nextLabel = document.getElementById('wizard-next-label');
+    const nextIcon = document.getElementById('wizard-next-icon');
+    const nextBtn = document.getElementById('wizard-next');
+    if (currentStep === totalSteps) {
+      if (nextLabel) nextLabel.textContent = 'Activer la commande récurrente';
+      if (nextIcon) nextIcon.setAttribute('name', 'checkmark-circle');
+      if (nextBtn) {
+        nextBtn.classList.remove('bg-ink-900', 'hover:bg-ink-950');
+        nextBtn.classList.add('bg-flame-500', 'hover:bg-flame-600', 'shadow-brand-glow');
+      }
+    } else {
+      if (nextLabel) nextLabel.textContent = 'Étape suivante';
+      if (nextIcon) nextIcon.setAttribute('name', 'arrow-forward');
+      if (nextBtn) {
+        nextBtn.classList.add('bg-ink-900', 'hover:bg-ink-950');
+        nextBtn.classList.remove('bg-flame-500', 'hover:bg-flame-600', 'shadow-brand-glow');
+      }
+    }
+  }
+
+  function wizardNext() {
+    if (currentStep < totalSteps) {
+      currentStep++;
+      updateWizard();
+      // Scroll wizard into view
+      const card = document.getElementById('wizard-card');
+      if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else {
+      // Final step → show success screen
+      document.getElementById('wizard-card').classList.add('hidden');
+      document.getElementById('wizard-header').classList.add('hidden');
+      const success = document.getElementById('wizard-success');
+      success.classList.remove('hidden');
+      success.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
+
+  function wizardPrev() {
+    if (currentStep === 1) {
+      // Cancel → return to list
+      stTab('auto');
+      return;
+    }
+    currentStep--;
+    updateWizard();
+  }
+
+  function wizardReset() {
+    currentStep = 1;
+    const card = document.getElementById('wizard-card');
+    const header = document.getElementById('wizard-header');
+    const success = document.getElementById('wizard-success');
+    if (card) card.classList.remove('hidden');
+    if (header) header.classList.remove('hidden');
+    if (success) success.classList.add('hidden');
+    updateWizard();
+  }
+</script>
+</body>
+</html>
