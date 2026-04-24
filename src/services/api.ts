@@ -1,18 +1,17 @@
+import type { ApiArticle, ApiOrder, CreateOrderRequest } from '../types'
+
 const API_BASE_URL = 'http://localhost:3000'
 
 let accessToken: string | null = null
-let refreshToken: string | null = null
 
 export const setTokens = (access: string, refresh: string) => {
   accessToken = access
-  refreshToken = refresh
   localStorage.setItem('accessToken', access)
   localStorage.setItem('refreshToken', refresh)
 }
 
 export const clearTokens = () => {
   accessToken = null
-  refreshToken = null
   localStorage.removeItem('accessToken')
   localStorage.removeItem('refreshToken')
 }
@@ -82,7 +81,7 @@ export const api = {
     apiCall('POST', '/auth/refresh', { refreshToken: token }, false),
 
   // Articles
-  getArticles: () => apiCall('GET', '/articles', undefined),
+  getArticles: (): Promise<ApiArticle[]> => apiCall('GET', '/articles', undefined),
 
   getArticleById: (id: string) => apiCall('GET', `/articles/${id}`, undefined),
 
@@ -103,7 +102,10 @@ export const api = {
   }>) => apiCall('PATCH', `/articles/${id}`, data),
 
   // Orders
-  createOrder: (data: unknown) => apiCall('POST', '/orders', data),
+  createOrder: (data: CreateOrderRequest): Promise<ApiOrder> => apiCall('POST', '/orders', data),
+
+  getOrdersByStore: (storeId: string): Promise<ApiOrder[]> =>
+    apiCall('GET', `/orders/store/${storeId}`, undefined),
 
   // Deliveries
   getDeliveries: () => apiCall('GET', '/deliveries', undefined),

@@ -1,19 +1,19 @@
-import React, { useState } from 'react'
+﻿import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Icon from './Icon'
 import { useIonicons } from '../hooks/useIonicons'
 import { useAuth } from '../context/AuthContext'
 import RecurringOrderCard from './RecurringOrderCard'
+import { api } from '../services/api'
+import type { ApiOrder } from '../types'
 
 const StoreDashboard: React.FC = () => {
   const navigate = useNavigate()
-  const { user } = useAuth()
-  const [toggles, setToggles] = useState<Record<string, boolean>>({
-    'AUTO-001': true,
-    'AUTO-002': true,
-    'AUTO-003': false,
-    'AUTO-004': true,
-  })
+  const { user, loading: authLoading } = useAuth()
+  const [orders, setOrders] = useState<ApiOrder[]>([])
+  const [ordersLoading, setOrdersLoading] = useState(false)
+  const [ordersError, setOrdersError] = useState<string | null>(null)
+  const [toggles, setToggles] = useState<Record<string, boolean>>({})
   useIonicons()
 
   const kpis = [
@@ -23,60 +23,106 @@ const StoreDashboard: React.FC = () => {
     { icon: 'checkmark-circle', label: 'Livraisons à l\'heure', value: '97%', chip: '↑ 2%', chipClass: 'chip-green' },
   ]
 
-  const recurringOrders = [
-    {
-      id: 'AUTO-001',
-      name: 'Linge de lit hebdomadaire',
-      frequency: 'Chaque lundi 07:00',
-      articles: [
-        { count: 24, name: 'Draps' },
-        { count: 12, name: 'Couettes' },
-      ],
-      status: 'active',
-      nextDelivery: 'Lundi 24 avr',
-      color: 'brand',
-    },
-    {
-      id: 'AUTO-002',
-      name: 'Produits d\'entretien',
-      frequency: 'Chaque vendredi 06:00',
-      articles: [
-        { count: 48, name: 'Détergents' },
-        { count: 24, name: 'Sacs poubelle' },
-      ],
-      status: 'active',
-      nextDelivery: 'Vendredi 25 avr',
-      color: 'flame',
-    },
-    {
-      id: 'AUTO-003',
-      name: 'Emballages carton',
-      frequency: 'Chaque jeudi 09:00',
-      articles: [
-        { count: 300, name: 'Boîtes L' },
-        { count: 200, name: 'Boîtes M' },
-      ],
-      status: 'paused',
-      nextDelivery: 'Jeudi 24 avr',
-      color: 'emerald',
-    },
-    {
-      id: 'AUTO-004',
-      name: 'Équipements de magasin',
-      frequency: 'Chaque mercredi 08:00',
-      articles: [
-        { count: 10, name: 'Bacs plastiques' },
-        { count: 5, name: 'Étiquettes' },
-      ],
-      status: 'active',
-      nextDelivery: 'Mercredi 23 avr',
-      color: 'blue',
-    },
-  ]
+  const fetchOrders = useCallback(async () => {
+    if (!user?.storeId) return
+
+    setOrdersLoading(true)
+    setOrdersError(null)
+    try {
+      const response = await api.getOrdersByStore(user.storeId)
+      setOrders(response)
+      setToggles((prev) => {
+        const next = { ...prev }
+        response.forEach((order) => {
+          if (next[order.id] === undefined) {
+            next[order.id] = true
+          }
+        })
+        return next
+      })
+    } catch (err) {
+      setOrdersError(err instanceof Error ? err.message : 'Erreur lors du chargement des commandes')
+    } finally {
+      setOrdersLoading(false)
+    }
+  }, [user?.storeId])
+
+  useEffect(() => {
+    if (authLoading || !user?.storeId) return
+    fetchOrders()
+  }, [authLoading, fetchOrders, user?.storeId])
 
   const handleToggle = (id: string) => {
     setToggles(prev => ({ ...prev, [id]: !prev[id] }))
   }
+
+  const formatDate = (dateValue: string) =>
+    new Date(dateValue).toLocaleString('fr-FR', {
+      day: '2-digit',
+      month: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+    })
+
+  const getStatusLabel = (status: ApiOrder['status']) => {
+    switch (status) {
+      case 'CREATED':
+        return 'Créée'
+      case 'ASSIGNED':
+        return 'Assignée'
+      case 'OUT_FOR_DELIVERY':
+        return 'En livraison'
+      case 'DELIVERED':
+        return 'Livrée'
+      case 'VALIDATED':
+        return 'Validée'
+      case 'FAILED':
+        return 'Échouée'
+      case 'CANCELED':
+        return 'Annulée'
+      default:
+        return status
+    }
+  }
+
+  const getStatusClassName = (status: ApiOrder['status']) => {
+    switch (status) {
+      case 'CREATED':
+      case 'ASSIGNED':
+        return 'chip-blue'
+      case 'OUT_FOR_DELIVERY':
+        return 'chip-amber'
+      case 'DELIVERED':
+      case 'VALIDATED':
+        return 'chip-green'
+      case 'FAILED':
+      case 'CANCELED':
+        return 'chip-red'
+      default:
+        return 'chip-slate'
+    }
+  }
+
+  const mapOrderColor = (priority: ApiOrder['priority']) =>
+    priority === 'BEST_DELAY' ? 'flame' : 'brand'
+
+  const recurringOrders = useMemo(
+    () =>
+      orders.map((order) => ({
+        id: order.id,
+        name: order.trackingId,
+        frequency: `${formatDate(order.requestedDate)} · ${order.requestedSlotStartTime}-${order.requestedSlotEndTime}`,
+        articles: order.items.map((item) => ({
+          count: item.quantity,
+          name: item.articleId,
+        })),
+        nextDelivery: formatDate(order.requestedDate),
+        color: mapOrderColor(order.priority) as 'brand' | 'flame' | 'emerald' | 'blue',
+        status: getStatusLabel(order.status),
+        statusClassName: getStatusClassName(order.status),
+      })),
+    [orders]
+  )
 
   return (
     <div className="flex min-h-screen bg-surface">
@@ -99,7 +145,13 @@ const StoreDashboard: React.FC = () => {
         <nav className="flex-1 p-3 space-y-0.5 text-sm font-medium">
           {/* Commandes Section */}
           <div className="text-[10px] text-ink-400 uppercase tracking-widest px-3 py-2">Commandes</div>
-          <NavLink icon="repeat" label="Commandes auto" badge="5" badgeClass="chip-blue" active={true} />
+          <NavLink
+            icon="repeat"
+            label="Commandes auto"
+            badge={ordersLoading ? '...' : String(recurringOrders.length)}
+            badgeClass="chip-blue"
+            active={true}
+          />
           <NavLink icon="add-circle" label="Nouvelle cmd auto" onClick={() => navigate('/dashboard/store/new-order')} />
           <NavLink icon="navigate" label="Mes livraisons" />
 
@@ -215,22 +267,66 @@ const StoreDashboard: React.FC = () => {
                 </button>
               </div>
 
-              {/* Recurring Orders Grid */}
-              <div className="grid grid-cols-2 gap-4">
-                {recurringOrders.map((order) => (
-                  <RecurringOrderCard
-                    key={order.id}
-                    id={order.id}
-                    name={order.name}
-                    frequency={order.frequency}
-                    articles={order.articles}
-                    nextDelivery={order.nextDelivery}
-                    color={order.color}
-                    isActive={toggles[order.id]}
-                    onToggle={() => handleToggle(order.id)}
-                  />
-                ))}
-              </div>
+              {!authLoading && !user?.storeId && (
+                <div className="bg-red-50 border border-red-200 rounded-xl p-4 text-sm text-red-700">
+                  Impossible de charger les commandes: `storeId` manquant dans le profil utilisateur.
+                </div>
+              )}
+
+              {ordersError && user?.storeId && (
+                <div className="bg-red-50 border border-red-200 rounded-xl p-4 text-sm text-red-700 mb-4 flex items-center justify-between gap-4">
+                  <span>{ordersError}</span>
+                  <button
+                    onClick={fetchOrders}
+                    className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-white border border-red-200 hover:bg-red-50 transition"
+                  >
+                    Réessayer
+                  </button>
+                </div>
+              )}
+
+              {ordersLoading && (
+                <div className="grid grid-cols-2 gap-4">
+                  {Array.from({ length: 4 }).map((_, idx) => (
+                    <div key={idx} className="bg-white rounded-2xl p-6 border border-ink-100 animate-pulse">
+                      <div className="h-4 bg-ink-100 rounded w-2/3 mb-2"></div>
+                      <div className="h-3 bg-ink-100 rounded w-1/2 mb-4"></div>
+                      <div className="h-1 bg-ink-100 rounded mb-4"></div>
+                      <div className="space-y-2 mb-4">
+                        <div className="h-3 bg-ink-100 rounded"></div>
+                        <div className="h-3 bg-ink-100 rounded w-5/6"></div>
+                      </div>
+                      <div className="h-3 bg-ink-100 rounded w-1/3"></div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {!ordersLoading && !ordersError && user?.storeId && recurringOrders.length === 0 && (
+                <div className="bg-white rounded-2xl p-8 border border-ink-100 text-center text-ink-500">
+                  Aucune commande trouvée pour ce magasin.
+                </div>
+              )}
+
+              {!ordersLoading && !ordersError && recurringOrders.length > 0 && (
+                <div className="grid grid-cols-2 gap-4">
+                  {recurringOrders.map((order) => (
+                    <RecurringOrderCard
+                      key={order.id}
+                      id={order.id}
+                      name={order.name}
+                      frequency={order.frequency}
+                      articles={order.articles}
+                      nextDelivery={order.nextDelivery}
+                      color={order.color}
+                      status={order.status}
+                      statusClassName={order.statusClassName}
+                      isActive={toggles[order.id] ?? true}
+                      onToggle={() => handleToggle(order.id)}
+                    />
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         </div>

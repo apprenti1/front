@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+﻿import React, { useEffect, useMemo, useState } from 'react'
 import Icon from './Icon'
 import WizardStepper from './WizardStepper'
 import ArticleList from './ArticleList'
@@ -10,7 +10,15 @@ import OrderSummary from './OrderSummary'
 import SuccessScreen from './SuccessScreen'
 import WizardNavigation from './WizardNavigation'
 import { api } from '../services/api'
-import type { Article, Priority } from '../types'
+import { useAuth } from '../context/AuthContext'
+import type {
+  ApiArticle,
+  ApiOrder,
+  CreateOrderRequest,
+  Priority,
+  ApiOrderPriority,
+  Article,
+} from '../types'
 
 type Step = 1 | 2 | 3 | 4
 
@@ -18,13 +26,76 @@ interface NewOrderFormProps {
   onBack: () => void
 }
 
+const weekDayIndexMap: Record<string, number> = {
+  lundi: 0,
+  mardi: 1,
+  mercredi: 2,
+  jeudi: 3,
+  vendredi: 4,
+  samedi: 5,
+  dimanche: 6,
+}
+
+const colorCycle: Array<Article['color']> = ['amber', 'blue', 'emerald']
+
+const toApiPriority = (priority: Priority): ApiOrderPriority =>
+  priority === 'best_delay' ? 'BEST_DELAY' : 'BEST_PRICE'
+
+const toNumber = (value: string | number | null | undefined): number => {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : 0
+  if (typeof value === 'string') {
+    const parsed = Number(value)
+    return Number.isFinite(parsed) ? parsed : 0
+  }
+  return 0
+}
+
+const computeNextRequestedDate = (daysOfWeek: string[], slotStart: string): string => {
+  const [hours, minutes] = slotStart.split(':').map(Number)
+  const selectedDays = daysOfWeek
+    .map((day) => weekDayIndexMap[day])
+    .filter((day): day is number => day !== undefined)
+
+  const now = new Date()
+
+  for (let offset = 0; offset < 14; offset += 1) {
+    const candidate = new Date(now)
+    candidate.setDate(now.getDate() + offset)
+
+    const mondayBasedDay = (candidate.getDay() + 6) % 7
+    if (!selectedDays.includes(mondayBasedDay)) continue
+
+    candidate.setHours(hours || 0, minutes || 0, 0, 0)
+    if (candidate <= now) continue
+
+    return candidate.toISOString()
+  }
+
+  const fallback = new Date(now)
+  fallback.setDate(now.getDate() + 1)
+  fallback.setHours(hours || 0, minutes || 0, 0, 0)
+  return fallback.toISOString()
+}
+
 const NewOrderForm: React.FC<NewOrderFormProps> = ({ onBack }) => {
+  const { user } = useAuth()
+  const canAccessOrdersApi = user?.role === 'CLIENT' && Boolean(user?.storeId)
+
   const [currentStep, setCurrentStep] = useState<Step>(1)
   const [showSuccess, setShowSuccess] = useState(false)
+  const [createdOrder, setCreatedOrder] = useState<ApiOrder | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  const [catalogArticles, setCatalogArticles] = useState<ApiArticle[]>([])
+  const [selectedQuantities, setSelectedQuantities] = useState<Record<string, number>>({})
+  const [articlesLoading, setArticlesLoading] = useState(false)
+  const [articlesError, setArticlesError] = useState<string | null>(null)
+  const [showPickerModal, setShowPickerModal] = useState(false)
+  const [searchTerm, setSearchTerm] = useState('')
+
   const [formData, setFormData] = useState({
-    name: 'Réassort frais épicerie',
+    name: 'Reassort frais epicerie',
     frequencyType: 'weekly',
     daysOfWeek: ['lundi', 'mercredi', 'vendredi'],
     slotStart: '06:00',
@@ -33,113 +104,161 @@ const NewOrderForm: React.FC<NewOrderFormProps> = ({ onBack }) => {
     stackable: true,
   })
 
-  const [articles, setArticles] = useState<Article[]>([
-    {
-      id: '1',
-      name: 'Pâtes Barilla 500g × 24',
-      description: '18 kg/palette · 0.6 m³/palette',
-      quantity: 12,
-      emoji: '🍝',
-      color: 'amber',
-    },
-    {
-      id: '2',
-      name: 'Conserves légumes assortis',
-      description: '22 kg/palette · 0.8 m³/palette',
-      quantity: 8,
-      emoji: '🥫',
-      color: 'blue',
-    },
-    {
-      id: '3',
-      name: 'Eau minérale Evian 6×1.5L',
-      description: '15 kg/palette · 0.7 m³/palette',
-      quantity: 3,
-      emoji: '💧',
-      color: 'emerald',
-    },
-  ])
+  const wizardSteps = [
+    { number: 1, label: 'Articles', sublabel: 'Quoi commander ?' },
+    { number: 2, label: 'Frequence', sublabel: 'Quand ?' },
+    { number: 3, label: 'Creneau', sublabel: 'Quelle heure ?' },
+    { number: 4, label: 'Priorite', sublabel: 'Prix ou delai ?' },
+  ]
+
+  const fetchArticles = async () => {
+    if (!canAccessOrdersApi) return
+
+    setArticlesLoading(true)
+    setArticlesError(null)
+
+    try {
+      const response = await api.getArticles()
+      setCatalogArticles(response)
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Erreur lors du chargement du catalogue.'
+      if (message.toLowerCase().includes('forbidden') || message.includes('403')) {
+        setArticlesError('Acces refuse au catalogue articles.')
+      } else {
+        setArticlesError(message)
+      }
+    } finally {
+      setArticlesLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    fetchArticles()
+  }, [canAccessOrdersApi])
+
+  const matchesSearch = (article: ApiArticle) => {
+    const term = searchTerm.trim().toLowerCase()
+    if (!term) return true
+    const inName = article.name.toLowerCase().includes(term)
+    const inDescription = (article.description || '').toLowerCase().includes(term)
+    return inName || inDescription
+  }
+
+  const selectedArticles = useMemo<Article[]>(() => {
+    return catalogArticles
+      .filter((article) => (selectedQuantities[article.id] || 0) > 0)
+      .filter(matchesSearch)
+      .map((article, idx) => ({
+        id: article.id,
+        name: article.name,
+        description: article.description || undefined,
+        quantity: selectedQuantities[article.id] || 0,
+        color: colorCycle[idx % colorCycle.length],
+      }))
+  }, [catalogArticles, searchTerm, selectedQuantities])
+
+  const pickerArticles = useMemo(() => {
+    return catalogArticles
+      .filter((article) => (selectedQuantities[article.id] || 0) === 0)
+      .filter(matchesSearch)
+  }, [catalogArticles, searchTerm, selectedQuantities])
 
   const calculateLoading = () => {
-    let totalWeight = 0, totalVolume = 0, totalPalettes = 0
-    articles.forEach(article => {
-      const weight = article.color === 'amber' ? 18 : article.color === 'blue' ? 22 : 15
-      const volume = article.color === 'amber' ? 0.6 : article.color === 'blue' ? 0.8 : 0.7
-      totalWeight += weight * article.quantity
-      totalVolume += volume * article.quantity
-      totalPalettes += article.quantity
+    let totalWeight = 0
+    let totalVolume = 0
+    let totalPalettes = 0
+
+    catalogArticles.forEach((article) => {
+      const quantity = selectedQuantities[article.id] || 0
+      if (quantity <= 0) return
+
+      totalWeight += toNumber(article.weightKgPerPallet) * quantity
+      totalVolume += toNumber(article.volumeCbmPerPallet) * quantity
+      totalPalettes += quantity
     })
+
     return { totalPalettes, totalWeight, totalVolume }
   }
 
   const { totalPalettes, totalWeight, totalVolume } = calculateLoading()
 
-  const wizardSteps = [
-    { number: 1, label: 'Articles', sublabel: 'Quoi commander ?' },
-    { number: 2, label: 'Fréquence', sublabel: 'Quand ?' },
-    { number: 3, label: 'Créneau', sublabel: 'Quelle heure ?' },
-    { number: 4, label: 'Priorité', sublabel: 'Prix ou délai ?' },
-  ]
+  const handleQuantityChange = (id: string, delta: number) => {
+    setSelectedQuantities((prev) => {
+      const nextValue = Math.max(0, (prev[id] || 0) + delta)
+      return {
+        ...prev,
+        [id]: nextValue,
+      }
+    })
+  }
+
+  const handleRemove = (id: string) => {
+    setSelectedQuantities((prev) => ({
+      ...prev,
+      [id]: 0,
+    }))
+  }
+
+  const handleAddFromPicker = (id: string) => {
+    setSelectedQuantities((prev) => ({
+      ...prev,
+      [id]: 1,
+    }))
+    setShowPickerModal(false)
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError(null)
+
+    if (!canAccessOrdersApi || !user?.storeId) {
+      setError('Impossible de creer la commande: acces reserve au role CLIENT avec storeId.')
+      return
+    }
+
+    const items = Object.entries(selectedQuantities)
+      .filter(([, quantity]) => quantity > 0)
+      .map(([articleId, quantity]) => ({
+        articleId,
+        quantity,
+      }))
+
+    if (items.length === 0) {
+      setError('Ajoutez au moins un article avec une quantite superieure a 0.')
+      return
+    }
+
     setLoading(true)
 
     try {
-      const orderData = {
-        ...formData,
-        articles: articles.map(a => ({
-          id: a.id,
-          quantity: a.quantity,
-        })),
-        totalPalettes,
-        totalWeight,
-        totalVolume,
+      const orderData: CreateOrderRequest = {
+        storeId: user.storeId,
+        priority: toApiPriority(formData.priority),
+        requestedDate: computeNextRequestedDate(formData.daysOfWeek, formData.slotStart),
+        requestedSlotStartTime: formData.slotStart,
+        requestedSlotEndTime: formData.slotEnd,
+        items,
       }
 
-      await api.createOrder(orderData)
+      const response = await api.createOrder(orderData)
+      setCreatedOrder(response)
       setShowSuccess(true)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Erreur lors de la création de la commande')
+      setError(err instanceof Error ? err.message : 'Erreur lors de la creation de la commande')
     } finally {
       setLoading(false)
     }
   }
 
-  const defaultArticles: Article[] = [
-    {
-      id: '1',
-      name: 'Pâtes Barilla 500g × 24',
-      description: '18 kg/palette · 0.6 m³/palette',
-      quantity: 12,
-      emoji: '🍝',
-      color: 'amber',
-    },
-    {
-      id: '2',
-      name: 'Conserves légumes assortis',
-      description: '22 kg/palette · 0.8 m³/palette',
-      quantity: 8,
-      emoji: '🥫',
-      color: 'blue',
-    },
-    {
-      id: '3',
-      name: 'Eau minérale Evian 6×1.5L',
-      description: '15 kg/palette · 0.7 m³/palette',
-      quantity: 3,
-      emoji: '💧',
-      color: 'emerald',
-    },
-  ]
-
   const resetForm = () => {
     setShowSuccess(false)
+    setCreatedOrder(null)
     setCurrentStep(1)
-    setArticles([...defaultArticles])
+    setSelectedQuantities({})
+    setSearchTerm('')
+    setShowPickerModal(false)
     setFormData({
-      name: 'Réassort frais épicerie',
+      name: 'Reassort frais epicerie',
       frequencyType: 'weekly',
       daysOfWeek: ['lundi', 'mercredi', 'vendredi'],
       slotStart: '06:00',
@@ -153,13 +272,16 @@ const NewOrderForm: React.FC<NewOrderFormProps> = ({ onBack }) => {
     return (
       <SuccessScreen
         name={formData.name}
-        articles={articles}
+        articles={selectedArticles}
         totalPalettes={totalPalettes}
         daysOfWeek={formData.daysOfWeek}
         slotStart={formData.slotStart}
         slotEnd={formData.slotEnd}
         priority={formData.priority}
         stackable={formData.stackable}
+        trackingId={createdOrder?.trackingId}
+        orderStatus={createdOrder?.status}
+        requestedDate={createdOrder?.requestedDate}
         onCreateAnother={resetForm}
         onBack={onBack}
       />
@@ -168,7 +290,6 @@ const NewOrderForm: React.FC<NewOrderFormProps> = ({ onBack }) => {
 
   return (
     <div className="max-w-5xl mx-auto">
-      {/* Header */}
       <div className="mb-8">
         <button
           onClick={onBack}
@@ -177,11 +298,10 @@ const NewOrderForm: React.FC<NewOrderFormProps> = ({ onBack }) => {
           <Icon name="arrow-back" />
           Retour aux commandes auto
         </button>
-        <h2 className="text-3xl font-extrabold tracking-tight">Nouvelle commande automatisée</h2>
-        <p className="text-ink-500 mt-1">Programmez un réassort récurrent — BEXT·Flow générera les commandes aux dates planifiées.</p>
+        <h2 className="text-3xl font-extrabold tracking-tight">Nouvelle commande automatisee</h2>
+        <p className="text-ink-500 mt-1">Programmez un reassort recurrent - BEXT·Flow generera les commandes aux dates planifiees.</p>
       </div>
 
-      {/* Card */}
       <div className="bg-white rounded-2xl p-6 shadow-soft border border-ink-100">
         {error && (
           <div className="bg-red-50 border border-red-200 rounded-xl p-3 mb-6 text-sm text-red-700">
@@ -192,7 +312,6 @@ const NewOrderForm: React.FC<NewOrderFormProps> = ({ onBack }) => {
         <WizardStepper steps={wizardSteps} currentStep={currentStep} />
 
         <form onSubmit={handleSubmit}>
-          {/* Step 1: Articles */}
           {currentStep === 1 && (
             <div className="grid lg:grid-cols-[1.3fr_1fr] gap-6">
               <div>
@@ -208,25 +327,48 @@ const NewOrderForm: React.FC<NewOrderFormProps> = ({ onBack }) => {
                 />
 
                 <label className="block text-xs font-semibold text-ink-700 mb-2 uppercase tracking-wider">
-                  Articles à commander
+                  Articles a commander
                 </label>
                 <div className="relative mb-3">
                   <Icon name="search" className="absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-400" />
                   <input
-                    placeholder="Rechercher un article du catalogue…"
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    placeholder="Rechercher un article du catalogue..."
                     className="input-field pl-10"
                   />
                 </div>
 
-                <ArticleList
-                  articles={articles}
-                  onUpdateQuantity={(id, delta) =>
-                    setArticles(prev =>
-                      prev.map(a => a.id === id ? { ...a, quantity: Math.max(0, a.quantity + delta) } : a)
-                    )
-                  }
-                  onRemove={(id) => setArticles(prev => prev.filter(a => a.id !== id))}
-                />
+                {!canAccessOrdersApi && (
+                  <div className="bg-red-50 border border-red-200 rounded-xl p-3 mb-3 text-sm text-red-700">
+                    Acces reserve au role CLIENT avec storeId.
+                  </div>
+                )}
+
+                {articlesError && (
+                  <div className="bg-red-50 border border-red-200 rounded-xl p-3 mb-3 text-sm text-red-700 flex items-center justify-between gap-3">
+                    <span>{articlesError}</span>
+                    <button
+                      type="button"
+                      onClick={fetchArticles}
+                      className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-white border border-red-200 hover:bg-red-50 transition"
+                    >
+                      Reessayer
+                    </button>
+                  </div>
+                )}
+
+                {articlesLoading ? (
+                  <div className="bg-ink-50 rounded-xl p-4 text-sm text-ink-500">Chargement du catalogue articles...</div>
+                ) : (
+                  <ArticleList
+                    articles={selectedArticles}
+                    onUpdateQuantity={handleQuantityChange}
+                    onRemove={handleRemove}
+                    onAddArticle={() => setShowPickerModal(true)}
+                    emptyLabel={catalogArticles.length === 0 ? 'Aucun article disponible dans le catalogue.' : undefined}
+                  />
+                )}
               </div>
 
               <div className="space-y-4">
@@ -237,7 +379,7 @@ const NewOrderForm: React.FC<NewOrderFormProps> = ({ onBack }) => {
                     <div>
                       <div className="font-bold text-brand-900 mb-0.5">Astuce stackable</div>
                       <p className="text-xs text-brand-800">
-                        Activez le mode stackable : votre camion sera partagé avec d'autres livraisons, ce qui réduit les coûts de <b>18% en moyenne</b>.
+                        Activez le mode stackable : votre camion sera partage avec d'autres livraisons, ce qui reduit les couts de <b>18% en moyenne</b>.
                       </p>
                     </div>
                   </div>
@@ -246,15 +388,14 @@ const NewOrderForm: React.FC<NewOrderFormProps> = ({ onBack }) => {
             </div>
           )}
 
-          {/* Step 2: Frequency */}
           {currentStep === 2 && (
             <div className="space-y-6">
               <div>
-                <h3 className="text-xl font-bold mb-1">À quelle fréquence ?</h3>
-                <p className="text-sm text-ink-500">Définissez la récurrence de génération automatique des commandes.</p>
+                <h3 className="text-xl font-bold mb-1">A quelle frequence ?</h3>
+                <p className="text-sm text-ink-500">Definissez la recurrence de generation automatique des commandes.</p>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-ink-700 mb-3 uppercase tracking-wider">Type de récurrence</label>
+                <label className="block text-xs font-semibold text-ink-700 mb-3 uppercase tracking-wider">Type de recurrence</label>
                 <FrequencySelector value={formData.frequencyType} onChange={(v) => setFormData(p => ({ ...p, frequencyType: v }))} />
               </div>
               <div>
@@ -264,17 +405,16 @@ const NewOrderForm: React.FC<NewOrderFormProps> = ({ onBack }) => {
             </div>
           )}
 
-          {/* Step 3: Time Slot */}
           {currentStep === 3 && (
             <div className="space-y-6">
               <div>
-                <h3 className="text-xl font-bold mb-1">Quel créneau horaire ?</h3>
-                <p className="text-sm text-ink-500">Le créneau doit être compatible avec les plages de livraison acceptées par votre magasin.</p>
+                <h3 className="text-xl font-bold mb-1">Quel creneau horaire ?</h3>
+                <p className="text-sm text-ink-500">Le creneau doit etre compatible avec les plages de livraison acceptees par votre magasin.</p>
               </div>
               <div className="grid lg:grid-cols-2 gap-6">
                 <div className="space-y-4">
                   <div>
-                    <label className="block text-xs font-semibold text-ink-700 mb-2 uppercase tracking-wider">Début de créneau</label>
+                    <label className="block text-xs font-semibold text-ink-700 mb-2 uppercase tracking-wider">Debut de creneau</label>
                     <div className="relative">
                       <Icon name="time" className="absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-400" />
                       <input
@@ -286,7 +426,7 @@ const NewOrderForm: React.FC<NewOrderFormProps> = ({ onBack }) => {
                     </div>
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-ink-700 mb-2 uppercase tracking-wider">Fin de créneau</label>
+                    <label className="block text-xs font-semibold text-ink-700 mb-2 uppercase tracking-wider">Fin de creneau</label>
                     <div className="relative">
                       <Icon name="time" className="absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-400" />
                       <input
@@ -303,9 +443,9 @@ const NewOrderForm: React.FC<NewOrderFormProps> = ({ onBack }) => {
                     <Icon name="checkmark-circle" />
                   </div>
                   <div>
-                    <div className="font-bold text-emerald-900 mb-1">Créneau compatible ✓</div>
+                    <div className="font-bold text-emerald-900 mb-1">Creneau compatible</div>
                     <p className="text-xs text-emerald-800 leading-relaxed">
-                      Le créneau <b>{formData.slotStart} — {formData.slotEnd}</b> est compatible avec votre magasin.
+                      Le creneau <b>{formData.slotStart} - {formData.slotEnd}</b> est compatible avec votre magasin.
                     </p>
                   </div>
                 </div>
@@ -313,15 +453,14 @@ const NewOrderForm: React.FC<NewOrderFormProps> = ({ onBack }) => {
             </div>
           )}
 
-          {/* Step 4: Priority */}
           {currentStep === 4 && (
             <div className="space-y-6">
               <div>
-                <h3 className="text-xl font-bold mb-1">Priorité et récapitulatif</h3>
-                <p className="text-sm text-ink-500">Choisissez votre stratégie d'optimisation, puis activez la commande.</p>
+                <h3 className="text-xl font-bold mb-1">Priorite et recapitulatif</h3>
+                <p className="text-sm text-ink-500">Choisissez votre strategie d'optimisation, puis activez la commande.</p>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-ink-700 mb-3 uppercase tracking-wider">Stratégie d'optimisation</label>
+                <label className="block text-xs font-semibold text-ink-700 mb-3 uppercase tracking-wider">Strategie d'optimisation</label>
                 <PrioritySelector value={formData.priority} onChange={(p) => setFormData(prev => ({ ...prev, priority: p }))} />
               </div>
               <div className="bg-white border border-ink-100 rounded-2xl p-4 flex items-center gap-4">
@@ -346,7 +485,7 @@ const NewOrderForm: React.FC<NewOrderFormProps> = ({ onBack }) => {
               </div>
               <OrderSummary
                 name={formData.name}
-                articles={articles}
+                articles={selectedArticles}
                 totalPalettes={totalPalettes}
                 totalWeight={totalWeight}
                 totalVolume={totalVolume}
@@ -371,6 +510,41 @@ const NewOrderForm: React.FC<NewOrderFormProps> = ({ onBack }) => {
           />
         </form>
       </div>
+
+      {showPickerModal && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-2xl shadow-lg max-w-2xl w-full p-6 max-h-[80vh] overflow-auto">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-xl font-bold">Ajouter un article</h3>
+              <button
+                type="button"
+                onClick={() => setShowPickerModal(false)}
+                className="w-8 h-8 rounded-lg hover:bg-ink-100 flex items-center justify-center"
+              >
+                <Icon name="close" />
+              </button>
+            </div>
+
+            {pickerArticles.length === 0 ? (
+              <div className="text-sm text-ink-500">Aucun article disponible avec ce filtre.</div>
+            ) : (
+              <div className="space-y-2">
+                {pickerArticles.map((article) => (
+                  <button
+                    key={article.id}
+                    type="button"
+                    onClick={() => handleAddFromPicker(article.id)}
+                    className="w-full text-left border border-ink-100 hover:border-brand-300 rounded-xl p-3 transition"
+                  >
+                    <div className="font-semibold text-sm">{article.name}</div>
+                    <div className="text-xs text-ink-500 mt-0.5">{article.description || 'Aucune description'}</div>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   )
 }
