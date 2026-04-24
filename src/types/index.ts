@@ -91,3 +91,62 @@ export interface RecurringOrder {
   nextDelivery: string
   color: 'brand' | 'flame' | 'emerald' | 'blue'
 }
+
+// Delivery
+export interface Delivery {
+  id: string
+  status: 'PLANNED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELED'
+  date: string
+  warehouseId: string
+  courierId: string
+  truckId: string
+  groupedDeliveryId: string | null
+  scheduledDeparture: string
+  estimatedArrival: string
+  estimatedTravelMin: number
+  peakMode: string
+  additionalCost: string | null
+  createdAt: string
+  updatedAt: string
+  warehouse?: any
+  truck?: any
+  courier?: any
+  stops?: any[]
+  groupedDelivery?: any
+}
+
+// Truck
+export interface Truck {
+  id: string
+  plateNumber: string
+  size: 'SMALL' | 'MEDIUM' | 'LARGE'
+  status: 'AVAILABLE' | 'IN_USE' | 'MAINTENANCE'
+  maxWeightKg: string
+  maxVolumeCbm: string
+  allowedZones: string[]
+  warehouseId: string
+}
+
+// User
+export interface User {
+  id: string
+  email: string
+  name: string | null
+  role: 'store' | 'warehouse'
+  createdAt: string
+}
+
+// Order
+export interface Order {
+  id: string
+  trackingId: string
+  status: 'PENDING' | 'ASSIGNED' | 'IN_DELIVERY' | 'DELIVERED' | 'CANCELED'
+  priority: 'BEST_PRICE' | 'BEST_DELAY'
+  stackable: boolean
+  storeId: string
+  requestedDate: string
+  requestedSlotStartTime: string | null
+  requestedSlotEndTime: string | null
+  createdAt: string
+  updatedAt: string
+}
