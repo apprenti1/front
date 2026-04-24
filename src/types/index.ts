@@ -2,10 +2,21 @@
 export interface Article {
   id: string
   name: string
-  description: string
+  description?: string
   quantity: number
-  emoji: string
-  color: 'amber' | 'blue' | 'emerald'
+  emoji?: string
+  color?: 'amber' | 'blue' | 'emerald'
+}
+
+export interface ApiArticle {
+  id: string
+  name: string
+  description?: string | null
+  unitsPerPallet?: number | null
+  weightKgPerPallet: string | number
+  volumeCbmPerPallet: string | number
+  createdAt: string
+  updatedAt: string
 }
 
 // Priority

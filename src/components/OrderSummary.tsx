@@ -32,7 +32,7 @@ const OrderSummary: React.FC<OrderSummaryProps> = ({
   const days = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche']
   const dayLabels = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim']
 
-  const getChipColor = (color: string) => {
+  const getChipColor = (color?: string) => {
     if (color === 'amber') return 'chip-amber'
     if (color === 'blue') return 'chip-blue'
     if (color === 'emerald') return 'chip-green'

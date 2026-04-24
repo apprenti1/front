@@ -1,4 +1,4 @@
-﻿import React, { useState } from 'react'
+﻿import React, { useEffect, useMemo, useState } from 'react'
 import Icon from './Icon'
 import WizardStepper from './WizardStepper'
 import ArticleList from './ArticleList'
@@ -11,7 +11,14 @@ import SuccessScreen from './SuccessScreen'
 import WizardNavigation from './WizardNavigation'
 import { api } from '../services/api'
 import { useAuth } from '../context/AuthContext'
-import type { ApiOrder, CreateOrderRequest, Priority, ApiOrderPriority, Article } from '../types'
+import type {
+  ApiArticle,
+  ApiOrder,
+  CreateOrderRequest,
+  Priority,
+  ApiOrderPriority,
+  Article,
+} from '../types'
 
 type Step = 1 | 2 | 3 | 4
 
@@ -29,8 +36,19 @@ const weekDayIndexMap: Record<string, number> = {
   dimanche: 6,
 }
 
+const colorCycle: Array<Article['color']> = ['amber', 'blue', 'emerald']
+
 const toApiPriority = (priority: Priority): ApiOrderPriority =>
   priority === 'best_delay' ? 'BEST_DELAY' : 'BEST_PRICE'
+
+const toNumber = (value: string | number | null | undefined): number => {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : 0
+  if (typeof value === 'string') {
+    const parsed = Number(value)
+    return Number.isFinite(parsed) ? parsed : 0
+  }
+  return 0
+}
 
 const computeNextRequestedDate = (daysOfWeek: string[], slotStart: string): string => {
   const [hours, minutes] = slotStart.split(':').map(Number)
@@ -61,11 +79,21 @@ const computeNextRequestedDate = (daysOfWeek: string[], slotStart: string): stri
 
 const NewOrderForm: React.FC<NewOrderFormProps> = ({ onBack }) => {
   const { user } = useAuth()
+  const canAccessOrdersApi = user?.role === 'CLIENT' && Boolean(user?.storeId)
+
   const [currentStep, setCurrentStep] = useState<Step>(1)
   const [showSuccess, setShowSuccess] = useState(false)
   const [createdOrder, setCreatedOrder] = useState<ApiOrder | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  const [catalogArticles, setCatalogArticles] = useState<ApiArticle[]>([])
+  const [selectedQuantities, setSelectedQuantities] = useState<Record<string, number>>({})
+  const [articlesLoading, setArticlesLoading] = useState(false)
+  const [articlesError, setArticlesError] = useState<string | null>(null)
+  const [showPickerModal, setShowPickerModal] = useState(false)
+  const [searchTerm, setSearchTerm] = useState('')
+
   const [formData, setFormData] = useState({
     name: 'Reassort frais epicerie',
     frequencyType: 'weekly',
@@ -76,51 +104,6 @@ const NewOrderForm: React.FC<NewOrderFormProps> = ({ onBack }) => {
     stackable: true,
   })
 
-  const [articles, setArticles] = useState<Article[]>([
-    {
-      id: 'art_1',
-      name: 'Pates Barilla 500g x 24',
-      description: '18 kg/palette - 0.6 m3/palette',
-      quantity: 12,
-      emoji: '🍝',
-      color: 'amber',
-    },
-    {
-      id: 'art_2',
-      name: 'Conserves legumes assortis',
-      description: '22 kg/palette - 0.8 m3/palette',
-      quantity: 8,
-      emoji: '🥫',
-      color: 'blue',
-    },
-    {
-      id: 'art_3',
-      name: 'Eau minerale 6x1.5L',
-      description: '15 kg/palette - 0.7 m3/palette',
-      quantity: 3,
-      emoji: '💧',
-      color: 'emerald',
-    },
-  ])
-
-  const calculateLoading = () => {
-    let totalWeight = 0
-    let totalVolume = 0
-    let totalPalettes = 0
-
-    articles.forEach(article => {
-      const weight = article.color === 'amber' ? 18 : article.color === 'blue' ? 22 : 15
-      const volume = article.color === 'amber' ? 0.6 : article.color === 'blue' ? 0.8 : 0.7
-      totalWeight += weight * article.quantity
-      totalVolume += volume * article.quantity
-      totalPalettes += article.quantity
-    })
-
-    return { totalPalettes, totalWeight, totalVolume }
-  }
-
-  const { totalPalettes, totalWeight, totalVolume } = calculateLoading()
-
   const wizardSteps = [
     { number: 1, label: 'Articles', sublabel: 'Quoi commander ?' },
     { number: 2, label: 'Frequence', sublabel: 'Quand ?' },
@@ -128,20 +111,116 @@ const NewOrderForm: React.FC<NewOrderFormProps> = ({ onBack }) => {
     { number: 4, label: 'Priorite', sublabel: 'Prix ou delai ?' },
   ]
 
+  const fetchArticles = async () => {
+    if (!canAccessOrdersApi) return
+
+    setArticlesLoading(true)
+    setArticlesError(null)
+
+    try {
+      const response = await api.getArticles()
+      setCatalogArticles(response)
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Erreur lors du chargement du catalogue.'
+      if (message.toLowerCase().includes('forbidden') || message.includes('403')) {
+        setArticlesError('Acces refuse au catalogue articles.')
+      } else {
+        setArticlesError(message)
+      }
+    } finally {
+      setArticlesLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    fetchArticles()
+  }, [canAccessOrdersApi])
+
+  const matchesSearch = (article: ApiArticle) => {
+    const term = searchTerm.trim().toLowerCase()
+    if (!term) return true
+    const inName = article.name.toLowerCase().includes(term)
+    const inDescription = (article.description || '').toLowerCase().includes(term)
+    return inName || inDescription
+  }
+
+  const selectedArticles = useMemo<Article[]>(() => {
+    return catalogArticles
+      .filter((article) => (selectedQuantities[article.id] || 0) > 0)
+      .filter(matchesSearch)
+      .map((article, idx) => ({
+        id: article.id,
+        name: article.name,
+        description: article.description || undefined,
+        quantity: selectedQuantities[article.id] || 0,
+        color: colorCycle[idx % colorCycle.length],
+      }))
+  }, [catalogArticles, searchTerm, selectedQuantities])
+
+  const pickerArticles = useMemo(() => {
+    return catalogArticles
+      .filter((article) => (selectedQuantities[article.id] || 0) === 0)
+      .filter(matchesSearch)
+  }, [catalogArticles, searchTerm, selectedQuantities])
+
+  const calculateLoading = () => {
+    let totalWeight = 0
+    let totalVolume = 0
+    let totalPalettes = 0
+
+    catalogArticles.forEach((article) => {
+      const quantity = selectedQuantities[article.id] || 0
+      if (quantity <= 0) return
+
+      totalWeight += toNumber(article.weightKgPerPallet) * quantity
+      totalVolume += toNumber(article.volumeCbmPerPallet) * quantity
+      totalPalettes += quantity
+    })
+
+    return { totalPalettes, totalWeight, totalVolume }
+  }
+
+  const { totalPalettes, totalWeight, totalVolume } = calculateLoading()
+
+  const handleQuantityChange = (id: string, delta: number) => {
+    setSelectedQuantities((prev) => {
+      const nextValue = Math.max(0, (prev[id] || 0) + delta)
+      return {
+        ...prev,
+        [id]: nextValue,
+      }
+    })
+  }
+
+  const handleRemove = (id: string) => {
+    setSelectedQuantities((prev) => ({
+      ...prev,
+      [id]: 0,
+    }))
+  }
+
+  const handleAddFromPicker = (id: string) => {
+    setSelectedQuantities((prev) => ({
+      ...prev,
+      [id]: 1,
+    }))
+    setShowPickerModal(false)
+  }
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError(null)
 
-    if (!user?.storeId) {
-      setError('Impossible de creer la commande: storeId manquant dans le profil utilisateur.')
+    if (!canAccessOrdersApi || !user?.storeId) {
+      setError('Impossible de creer la commande: acces reserve au role CLIENT avec storeId.')
       return
     }
 
-    const items = articles
-      .filter((article) => article.quantity > 0)
-      .map((article) => ({
-        articleId: article.id,
-        quantity: article.quantity,
+    const items = Object.entries(selectedQuantities)
+      .filter(([, quantity]) => quantity > 0)
+      .map(([articleId, quantity]) => ({
+        articleId,
+        quantity,
       }))
 
     if (items.length === 0) {
@@ -171,38 +250,13 @@ const NewOrderForm: React.FC<NewOrderFormProps> = ({ onBack }) => {
     }
   }
 
-  const defaultArticles: Article[] = [
-    {
-      id: 'art_1',
-      name: 'Pates Barilla 500g x 24',
-      description: '18 kg/palette - 0.6 m3/palette',
-      quantity: 12,
-      emoji: '🍝',
-      color: 'amber',
-    },
-    {
-      id: 'art_2',
-      name: 'Conserves legumes assortis',
-      description: '22 kg/palette - 0.8 m3/palette',
-      quantity: 8,
-      emoji: '🥫',
-      color: 'blue',
-    },
-    {
-      id: 'art_3',
-      name: 'Eau minerale 6x1.5L',
-      description: '15 kg/palette - 0.7 m3/palette',
-      quantity: 3,
-      emoji: '💧',
-      color: 'emerald',
-    },
-  ]
-
   const resetForm = () => {
     setShowSuccess(false)
     setCreatedOrder(null)
     setCurrentStep(1)
-    setArticles([...defaultArticles])
+    setSelectedQuantities({})
+    setSearchTerm('')
+    setShowPickerModal(false)
     setFormData({
       name: 'Reassort frais epicerie',
       frequencyType: 'weekly',
@@ -218,7 +272,7 @@ const NewOrderForm: React.FC<NewOrderFormProps> = ({ onBack }) => {
     return (
       <SuccessScreen
         name={formData.name}
-        articles={articles}
+        articles={selectedArticles}
         totalPalettes={totalPalettes}
         daysOfWeek={formData.daysOfWeek}
         slotStart={formData.slotStart}
@@ -236,7 +290,6 @@ const NewOrderForm: React.FC<NewOrderFormProps> = ({ onBack }) => {
 
   return (
     <div className="max-w-5xl mx-auto">
-      {/* Header */}
       <div className="mb-8">
         <button
           onClick={onBack}
@@ -249,7 +302,6 @@ const NewOrderForm: React.FC<NewOrderFormProps> = ({ onBack }) => {
         <p className="text-ink-500 mt-1">Programmez un reassort recurrent - BEXT·Flow generera les commandes aux dates planifiees.</p>
       </div>
 
-      {/* Card */}
       <div className="bg-white rounded-2xl p-6 shadow-soft border border-ink-100">
         {error && (
           <div className="bg-red-50 border border-red-200 rounded-xl p-3 mb-6 text-sm text-red-700">
@@ -260,7 +312,6 @@ const NewOrderForm: React.FC<NewOrderFormProps> = ({ onBack }) => {
         <WizardStepper steps={wizardSteps} currentStep={currentStep} />
 
         <form onSubmit={handleSubmit}>
-          {/* Step 1: Articles */}
           {currentStep === 1 && (
             <div className="grid lg:grid-cols-[1.3fr_1fr] gap-6">
               <div>
@@ -281,20 +332,43 @@ const NewOrderForm: React.FC<NewOrderFormProps> = ({ onBack }) => {
                 <div className="relative mb-3">
                   <Icon name="search" className="absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-400" />
                   <input
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
                     placeholder="Rechercher un article du catalogue..."
                     className="input-field pl-10"
                   />
                 </div>
 
-                <ArticleList
-                  articles={articles}
-                  onUpdateQuantity={(id, delta) =>
-                    setArticles(prev =>
-                      prev.map(a => a.id === id ? { ...a, quantity: Math.max(0, a.quantity + delta) } : a)
-                    )
-                  }
-                  onRemove={(id) => setArticles(prev => prev.filter(a => a.id !== id))}
-                />
+                {!canAccessOrdersApi && (
+                  <div className="bg-red-50 border border-red-200 rounded-xl p-3 mb-3 text-sm text-red-700">
+                    Acces reserve au role CLIENT avec storeId.
+                  </div>
+                )}
+
+                {articlesError && (
+                  <div className="bg-red-50 border border-red-200 rounded-xl p-3 mb-3 text-sm text-red-700 flex items-center justify-between gap-3">
+                    <span>{articlesError}</span>
+                    <button
+                      type="button"
+                      onClick={fetchArticles}
+                      className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-white border border-red-200 hover:bg-red-50 transition"
+                    >
+                      Reessayer
+                    </button>
+                  </div>
+                )}
+
+                {articlesLoading ? (
+                  <div className="bg-ink-50 rounded-xl p-4 text-sm text-ink-500">Chargement du catalogue articles...</div>
+                ) : (
+                  <ArticleList
+                    articles={selectedArticles}
+                    onUpdateQuantity={handleQuantityChange}
+                    onRemove={handleRemove}
+                    onAddArticle={() => setShowPickerModal(true)}
+                    emptyLabel={catalogArticles.length === 0 ? 'Aucun article disponible dans le catalogue.' : undefined}
+                  />
+                )}
               </div>
 
               <div className="space-y-4">
@@ -314,7 +388,6 @@ const NewOrderForm: React.FC<NewOrderFormProps> = ({ onBack }) => {
             </div>
           )}
 
-          {/* Step 2: Frequency */}
           {currentStep === 2 && (
             <div className="space-y-6">
               <div>
@@ -332,7 +405,6 @@ const NewOrderForm: React.FC<NewOrderFormProps> = ({ onBack }) => {
             </div>
           )}
 
-          {/* Step 3: Time Slot */}
           {currentStep === 3 && (
             <div className="space-y-6">
               <div>
@@ -381,7 +453,6 @@ const NewOrderForm: React.FC<NewOrderFormProps> = ({ onBack }) => {
             </div>
           )}
 
-          {/* Step 4: Priority */}
           {currentStep === 4 && (
             <div className="space-y-6">
               <div>
@@ -414,7 +485,7 @@ const NewOrderForm: React.FC<NewOrderFormProps> = ({ onBack }) => {
               </div>
               <OrderSummary
                 name={formData.name}
-                articles={articles}
+                articles={selectedArticles}
                 totalPalettes={totalPalettes}
                 totalWeight={totalWeight}
                 totalVolume={totalVolume}
@@ -439,6 +510,41 @@ const NewOrderForm: React.FC<NewOrderFormProps> = ({ onBack }) => {
           />
         </form>
       </div>
+
+      {showPickerModal && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-2xl shadow-lg max-w-2xl w-full p-6 max-h-[80vh] overflow-auto">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-xl font-bold">Ajouter un article</h3>
+              <button
+                type="button"
+                onClick={() => setShowPickerModal(false)}
+                className="w-8 h-8 rounded-lg hover:bg-ink-100 flex items-center justify-center"
+              >
+                <Icon name="close" />
+              </button>
+            </div>
+
+            {pickerArticles.length === 0 ? (
+              <div className="text-sm text-ink-500">Aucun article disponible avec ce filtre.</div>
+            ) : (
+              <div className="space-y-2">
+                {pickerArticles.map((article) => (
+                  <button
+                    key={article.id}
+                    type="button"
+                    onClick={() => handleAddFromPicker(article.id)}
+                    className="w-full text-left border border-ink-100 hover:border-brand-300 rounded-xl p-3 transition"
+                  >
+                    <div className="font-semibold text-sm">{article.name}</div>
+                    <div className="text-xs text-ink-500 mt-0.5">{article.description || 'Aucune description'}</div>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   )
 }

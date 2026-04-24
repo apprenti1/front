@@ -1,4 +1,4 @@
-import type { ApiOrder, CreateOrderRequest } from '../types'
+import type { ApiArticle, ApiOrder, CreateOrderRequest } from '../types'
 
 const API_BASE_URL = 'http://localhost:3000'
 
@@ -81,7 +81,7 @@ export const api = {
     apiCall('POST', '/auth/refresh', { refreshToken: token }, false),
 
   // Articles
-  getArticles: () => apiCall('GET', '/articles', undefined),
+  getArticles: (): Promise<ApiArticle[]> => apiCall('GET', '/articles', undefined),
 
   getArticleById: (id: string) => apiCall('GET', `/articles/${id}`, undefined),
 
