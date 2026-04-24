@@ -208,7 +208,6 @@ const WarehouseDashboard: React.FC = () => {
     { icon: 'bus', label: 'Livraisons actives', value: '4', chip: '+2 vs hier', chipClass: 'chip-blue' },
     { icon: 'cube', label: 'Palettes en transit', value: '248', chip: '/ 300', chipClass: 'chip-slate' },
     { icon: 'trending-up', label: 'Taux remplissage', value: '87%', chip: '↑ 3%', chipClass: 'chip-green' },
-    { icon: 'alert-circle', label: 'Livraisons en retard', value: '2', chip: 'À traiter', chipClass: 'chip-red' },
   ]
 
   return (
@@ -297,29 +296,12 @@ const WarehouseDashboard: React.FC = () => {
             <h1 className="text-xl font-bold">Bonjour {user?.name || 'Utilisateur'} 👋</h1>
           </div>
           <div className="flex items-center gap-3">
-            {/* Search */}
-            <div className="relative">
-              <Icon name="search" className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-400" />
-              <input
-                placeholder="Rechercher livraison, trackingId, magasin…"
-                className="pl-10 pr-4 py-2 bg-ink-50 border-0 rounded-xl w-80 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/20"
-              />
-            </div>
-
             {/* Notifications */}
             <button className="relative w-10 h-10 rounded-xl bg-ink-50 hover:bg-ink-100 flex items-center justify-center transition">
               <Icon name="notifications" />
               <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-flame-500"></span>
             </button>
 
-            {/* Divider */}
-            <div className="w-px h-8 bg-ink-100"></div>
-
-            {/* Store View Button */}
-            <button className="px-3 py-2 text-xs font-semibold text-ink-600 hover:text-ink-900 flex items-center gap-1.5">
-              <Icon name="swap-horizontal" />
-              Vue magasin
-            </button>
           </div>
         </header>
 
@@ -327,7 +309,7 @@ const WarehouseDashboard: React.FC = () => {
         <div className="flex-1 overflow-auto">
           {activeView === 'deliveries' && <div className="p-8">
             {/* KPIs */}
-            <div className="grid grid-cols-4 gap-4 mb-8">
+            <div className="grid grid-cols-3 gap-4 mb-8">
               {kpis.map((kpi) => (
                 <div key={kpi.label} className="bg-white rounded-2xl p-5 shadow-soft border border-ink-100">
                   <div className="flex items-center justify-between mb-3">
@@ -387,6 +369,17 @@ const WarehouseDashboard: React.FC = () => {
                   </div>
                 </div>
 
+                {/* Search Bar */}
+                <div className="mb-4">
+                  <div className="relative">
+                    <Icon name="search" className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-400" />
+                    <input
+                      placeholder="Rechercher livraison, trackingId, magasin…"
+                      className="w-full pl-10 pr-4 py-2 bg-ink-50 border-0 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+                    />
+                  </div>
+                </div>
+
                 {/* Delivery Cards */}
                 {error && (
                   <div className="bg-red-50 border border-red-200 rounded-2xl p-4 text-sm text-red-700 mb-4">
@@ -418,13 +411,6 @@ const WarehouseDashboard: React.FC = () => {
                             <div className="flex gap-1.5">
                               {delivery.status !== 'COMPLETED' && delivery.status !== 'CANCELED' && (
                                 <>
-                                  <button
-                                    disabled={isPast(delivery.scheduledDeparture)}
-                                    onClick={() => handleOpenEdit(delivery.id)}
-                                    className={`text-xs font-semibold px-3 py-1.5 rounded-lg transition ${isPast(delivery.scheduledDeparture) ? 'text-ink-400 cursor-not-allowed opacity-50' : 'text-ink-600 hover:text-ink-900 hover:bg-ink-50'}`}
-                                  >
-                                    Modifier
-                                  </button>
                                   <button
                                     disabled={isPast(delivery.scheduledDeparture)}
                                     onClick={() => {
