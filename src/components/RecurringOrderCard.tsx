@@ -8,6 +8,8 @@ interface RecurringOrderCardProps {
   articles: RecurringOrderArticle[]
   nextDelivery: string
   color: 'brand' | 'flame' | 'emerald' | 'blue'
+  status?: string
+  statusClassName?: string
   isActive: boolean
   onToggle: () => void
 }
@@ -19,6 +21,8 @@ const RecurringOrderCard: React.FC<RecurringOrderCardProps> = ({
   articles,
   nextDelivery,
   color,
+  status,
+  statusClassName = 'chip-slate',
   isActive,
   onToggle,
 }) => {
@@ -43,6 +47,11 @@ const RecurringOrderCard: React.FC<RecurringOrderCardProps> = ({
         <div className="flex-1">
           <h3 className="font-bold text-sm mb-1">{name}</h3>
           <p className="text-xs text-ink-500">{frequency}</p>
+          {status && (
+            <div className="mt-2">
+              <span className={`chip ${statusClassName}`}>{status}</span>
+            </div>
+          )}
         </div>
         <button
           onClick={onToggle}
@@ -74,7 +83,7 @@ const RecurringOrderCard: React.FC<RecurringOrderCardProps> = ({
       {/* Footer */}
       <div className="flex items-center justify-between pt-4 border-t border-ink-100">
         <div className="text-xs text-ink-500">
-          Prochaine : <span className="font-semibold text-ink-900">{nextDelivery}</span>
+          {id} · Prochaine : <span className="font-semibold text-ink-900">{nextDelivery}</span>
         </div>
         <button className="text-xs font-semibold text-brand-600 hover:text-brand-700">
           Modifier

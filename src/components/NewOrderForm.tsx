@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+﻿import React, { useState } from 'react'
 import Icon from './Icon'
 import WizardStepper from './WizardStepper'
 import ArticleList from './ArticleList'
@@ -10,7 +10,8 @@ import OrderSummary from './OrderSummary'
 import SuccessScreen from './SuccessScreen'
 import WizardNavigation from './WizardNavigation'
 import { api } from '../services/api'
-import type { Article, Priority } from '../types'
+import { useAuth } from '../context/AuthContext'
+import type { ApiOrder, CreateOrderRequest, Priority, ApiOrderPriority, Article } from '../types'
 
 type Step = 1 | 2 | 3 | 4
 
@@ -18,13 +19,55 @@ interface NewOrderFormProps {
   onBack: () => void
 }
 
+const weekDayIndexMap: Record<string, number> = {
+  lundi: 0,
+  mardi: 1,
+  mercredi: 2,
+  jeudi: 3,
+  vendredi: 4,
+  samedi: 5,
+  dimanche: 6,
+}
+
+const toApiPriority = (priority: Priority): ApiOrderPriority =>
+  priority === 'best_delay' ? 'BEST_DELAY' : 'BEST_PRICE'
+
+const computeNextRequestedDate = (daysOfWeek: string[], slotStart: string): string => {
+  const [hours, minutes] = slotStart.split(':').map(Number)
+  const selectedDays = daysOfWeek
+    .map((day) => weekDayIndexMap[day])
+    .filter((day): day is number => day !== undefined)
+
+  const now = new Date()
+
+  for (let offset = 0; offset < 14; offset += 1) {
+    const candidate = new Date(now)
+    candidate.setDate(now.getDate() + offset)
+
+    const mondayBasedDay = (candidate.getDay() + 6) % 7
+    if (!selectedDays.includes(mondayBasedDay)) continue
+
+    candidate.setHours(hours || 0, minutes || 0, 0, 0)
+    if (candidate <= now) continue
+
+    return candidate.toISOString()
+  }
+
+  const fallback = new Date(now)
+  fallback.setDate(now.getDate() + 1)
+  fallback.setHours(hours || 0, minutes || 0, 0, 0)
+  return fallback.toISOString()
+}
+
 const NewOrderForm: React.FC<NewOrderFormProps> = ({ onBack }) => {
+  const { user } = useAuth()
   const [currentStep, setCurrentStep] = useState<Step>(1)
   const [showSuccess, setShowSuccess] = useState(false)
+  const [createdOrder, setCreatedOrder] = useState<ApiOrder | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [formData, setFormData] = useState({
-    name: 'Réassort frais épicerie',
+    name: 'Reassort frais epicerie',
     frequencyType: 'weekly',
     daysOfWeek: ['lundi', 'mercredi', 'vendredi'],
     slotStart: '06:00',
@@ -35,25 +78,25 @@ const NewOrderForm: React.FC<NewOrderFormProps> = ({ onBack }) => {
 
   const [articles, setArticles] = useState<Article[]>([
     {
-      id: '1',
-      name: 'Pâtes Barilla 500g × 24',
-      description: '18 kg/palette · 0.6 m³/palette',
+      id: 'art_1',
+      name: 'Pates Barilla 500g x 24',
+      description: '18 kg/palette - 0.6 m3/palette',
       quantity: 12,
       emoji: '🍝',
       color: 'amber',
     },
     {
-      id: '2',
-      name: 'Conserves légumes assortis',
-      description: '22 kg/palette · 0.8 m³/palette',
+      id: 'art_2',
+      name: 'Conserves legumes assortis',
+      description: '22 kg/palette - 0.8 m3/palette',
       quantity: 8,
       emoji: '🥫',
       color: 'blue',
     },
     {
-      id: '3',
-      name: 'Eau minérale Evian 6×1.5L',
-      description: '15 kg/palette · 0.7 m³/palette',
+      id: 'art_3',
+      name: 'Eau minerale 6x1.5L',
+      description: '15 kg/palette - 0.7 m3/palette',
       quantity: 3,
       emoji: '💧',
       color: 'emerald',
@@ -61,7 +104,10 @@ const NewOrderForm: React.FC<NewOrderFormProps> = ({ onBack }) => {
   ])
 
   const calculateLoading = () => {
-    let totalWeight = 0, totalVolume = 0, totalPalettes = 0
+    let totalWeight = 0
+    let totalVolume = 0
+    let totalPalettes = 0
+
     articles.forEach(article => {
       const weight = article.color === 'amber' ? 18 : article.color === 'blue' ? 22 : 15
       const volume = article.color === 'amber' ? 0.6 : article.color === 'blue' ? 0.8 : 0.7
@@ -69,6 +115,7 @@ const NewOrderForm: React.FC<NewOrderFormProps> = ({ onBack }) => {
       totalVolume += volume * article.quantity
       totalPalettes += article.quantity
     })
+
     return { totalPalettes, totalWeight, totalVolume }
   }
 
@@ -76,32 +123,49 @@ const NewOrderForm: React.FC<NewOrderFormProps> = ({ onBack }) => {
 
   const wizardSteps = [
     { number: 1, label: 'Articles', sublabel: 'Quoi commander ?' },
-    { number: 2, label: 'Fréquence', sublabel: 'Quand ?' },
-    { number: 3, label: 'Créneau', sublabel: 'Quelle heure ?' },
-    { number: 4, label: 'Priorité', sublabel: 'Prix ou délai ?' },
+    { number: 2, label: 'Frequence', sublabel: 'Quand ?' },
+    { number: 3, label: 'Creneau', sublabel: 'Quelle heure ?' },
+    { number: 4, label: 'Priorite', sublabel: 'Prix ou delai ?' },
   ]
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError(null)
+
+    if (!user?.storeId) {
+      setError('Impossible de creer la commande: storeId manquant dans le profil utilisateur.')
+      return
+    }
+
+    const items = articles
+      .filter((article) => article.quantity > 0)
+      .map((article) => ({
+        articleId: article.id,
+        quantity: article.quantity,
+      }))
+
+    if (items.length === 0) {
+      setError('Ajoutez au moins un article avec une quantite superieure a 0.')
+      return
+    }
+
     setLoading(true)
 
     try {
-      const orderData = {
-        ...formData,
-        articles: articles.map(a => ({
-          id: a.id,
-          quantity: a.quantity,
-        })),
-        totalPalettes,
-        totalWeight,
-        totalVolume,
+      const orderData: CreateOrderRequest = {
+        storeId: user.storeId,
+        priority: toApiPriority(formData.priority),
+        requestedDate: computeNextRequestedDate(formData.daysOfWeek, formData.slotStart),
+        requestedSlotStartTime: formData.slotStart,
+        requestedSlotEndTime: formData.slotEnd,
+        items,
       }
 
-      await api.createOrder(orderData)
+      const response = await api.createOrder(orderData)
+      setCreatedOrder(response)
       setShowSuccess(true)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Erreur lors de la création de la commande')
+      setError(err instanceof Error ? err.message : 'Erreur lors de la creation de la commande')
     } finally {
       setLoading(false)
     }
@@ -109,25 +173,25 @@ const NewOrderForm: React.FC<NewOrderFormProps> = ({ onBack }) => {
 
   const defaultArticles: Article[] = [
     {
-      id: '1',
-      name: 'Pâtes Barilla 500g × 24',
-      description: '18 kg/palette · 0.6 m³/palette',
+      id: 'art_1',
+      name: 'Pates Barilla 500g x 24',
+      description: '18 kg/palette - 0.6 m3/palette',
       quantity: 12,
       emoji: '🍝',
       color: 'amber',
     },
     {
-      id: '2',
-      name: 'Conserves légumes assortis',
-      description: '22 kg/palette · 0.8 m³/palette',
+      id: 'art_2',
+      name: 'Conserves legumes assortis',
+      description: '22 kg/palette - 0.8 m3/palette',
       quantity: 8,
       emoji: '🥫',
       color: 'blue',
     },
     {
-      id: '3',
-      name: 'Eau minérale Evian 6×1.5L',
-      description: '15 kg/palette · 0.7 m³/palette',
+      id: 'art_3',
+      name: 'Eau minerale 6x1.5L',
+      description: '15 kg/palette - 0.7 m3/palette',
       quantity: 3,
       emoji: '💧',
       color: 'emerald',
@@ -136,10 +200,11 @@ const NewOrderForm: React.FC<NewOrderFormProps> = ({ onBack }) => {
 
   const resetForm = () => {
     setShowSuccess(false)
+    setCreatedOrder(null)
     setCurrentStep(1)
     setArticles([...defaultArticles])
     setFormData({
-      name: 'Réassort frais épicerie',
+      name: 'Reassort frais epicerie',
       frequencyType: 'weekly',
       daysOfWeek: ['lundi', 'mercredi', 'vendredi'],
       slotStart: '06:00',
@@ -160,6 +225,9 @@ const NewOrderForm: React.FC<NewOrderFormProps> = ({ onBack }) => {
         slotEnd={formData.slotEnd}
         priority={formData.priority}
         stackable={formData.stackable}
+        trackingId={createdOrder?.trackingId}
+        orderStatus={createdOrder?.status}
+        requestedDate={createdOrder?.requestedDate}
         onCreateAnother={resetForm}
         onBack={onBack}
       />
@@ -177,8 +245,8 @@ const NewOrderForm: React.FC<NewOrderFormProps> = ({ onBack }) => {
           <Icon name="arrow-back" />
           Retour aux commandes auto
         </button>
-        <h2 className="text-3xl font-extrabold tracking-tight">Nouvelle commande automatisée</h2>
-        <p className="text-ink-500 mt-1">Programmez un réassort récurrent — BEXT·Flow générera les commandes aux dates planifiées.</p>
+        <h2 className="text-3xl font-extrabold tracking-tight">Nouvelle commande automatisee</h2>
+        <p className="text-ink-500 mt-1">Programmez un reassort recurrent - BEXT·Flow generera les commandes aux dates planifiees.</p>
       </div>
 
       {/* Card */}
@@ -208,12 +276,12 @@ const NewOrderForm: React.FC<NewOrderFormProps> = ({ onBack }) => {
                 />
 
                 <label className="block text-xs font-semibold text-ink-700 mb-2 uppercase tracking-wider">
-                  Articles à commander
+                  Articles a commander
                 </label>
                 <div className="relative mb-3">
                   <Icon name="search" className="absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-400" />
                   <input
-                    placeholder="Rechercher un article du catalogue…"
+                    placeholder="Rechercher un article du catalogue..."
                     className="input-field pl-10"
                   />
                 </div>
@@ -237,7 +305,7 @@ const NewOrderForm: React.FC<NewOrderFormProps> = ({ onBack }) => {
                     <div>
                       <div className="font-bold text-brand-900 mb-0.5">Astuce stackable</div>
                       <p className="text-xs text-brand-800">
-                        Activez le mode stackable : votre camion sera partagé avec d'autres livraisons, ce qui réduit les coûts de <b>18% en moyenne</b>.
+                        Activez le mode stackable : votre camion sera partage avec d'autres livraisons, ce qui reduit les couts de <b>18% en moyenne</b>.
                       </p>
                     </div>
                   </div>
@@ -250,11 +318,11 @@ const NewOrderForm: React.FC<NewOrderFormProps> = ({ onBack }) => {
           {currentStep === 2 && (
             <div className="space-y-6">
               <div>
-                <h3 className="text-xl font-bold mb-1">À quelle fréquence ?</h3>
-                <p className="text-sm text-ink-500">Définissez la récurrence de génération automatique des commandes.</p>
+                <h3 className="text-xl font-bold mb-1">A quelle frequence ?</h3>
+                <p className="text-sm text-ink-500">Definissez la recurrence de generation automatique des commandes.</p>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-ink-700 mb-3 uppercase tracking-wider">Type de récurrence</label>
+                <label className="block text-xs font-semibold text-ink-700 mb-3 uppercase tracking-wider">Type de recurrence</label>
                 <FrequencySelector value={formData.frequencyType} onChange={(v) => setFormData(p => ({ ...p, frequencyType: v }))} />
               </div>
               <div>
@@ -268,13 +336,13 @@ const NewOrderForm: React.FC<NewOrderFormProps> = ({ onBack }) => {
           {currentStep === 3 && (
             <div className="space-y-6">
               <div>
-                <h3 className="text-xl font-bold mb-1">Quel créneau horaire ?</h3>
-                <p className="text-sm text-ink-500">Le créneau doit être compatible avec les plages de livraison acceptées par votre magasin.</p>
+                <h3 className="text-xl font-bold mb-1">Quel creneau horaire ?</h3>
+                <p className="text-sm text-ink-500">Le creneau doit etre compatible avec les plages de livraison acceptees par votre magasin.</p>
               </div>
               <div className="grid lg:grid-cols-2 gap-6">
                 <div className="space-y-4">
                   <div>
-                    <label className="block text-xs font-semibold text-ink-700 mb-2 uppercase tracking-wider">Début de créneau</label>
+                    <label className="block text-xs font-semibold text-ink-700 mb-2 uppercase tracking-wider">Debut de creneau</label>
                     <div className="relative">
                       <Icon name="time" className="absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-400" />
                       <input
@@ -286,7 +354,7 @@ const NewOrderForm: React.FC<NewOrderFormProps> = ({ onBack }) => {
                     </div>
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-ink-700 mb-2 uppercase tracking-wider">Fin de créneau</label>
+                    <label className="block text-xs font-semibold text-ink-700 mb-2 uppercase tracking-wider">Fin de creneau</label>
                     <div className="relative">
                       <Icon name="time" className="absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-400" />
                       <input
@@ -303,9 +371,9 @@ const NewOrderForm: React.FC<NewOrderFormProps> = ({ onBack }) => {
                     <Icon name="checkmark-circle" />
                   </div>
                   <div>
-                    <div className="font-bold text-emerald-900 mb-1">Créneau compatible ✓</div>
+                    <div className="font-bold text-emerald-900 mb-1">Creneau compatible</div>
                     <p className="text-xs text-emerald-800 leading-relaxed">
-                      Le créneau <b>{formData.slotStart} — {formData.slotEnd}</b> est compatible avec votre magasin.
+                      Le creneau <b>{formData.slotStart} - {formData.slotEnd}</b> est compatible avec votre magasin.
                     </p>
                   </div>
                 </div>
@@ -317,11 +385,11 @@ const NewOrderForm: React.FC<NewOrderFormProps> = ({ onBack }) => {
           {currentStep === 4 && (
             <div className="space-y-6">
               <div>
-                <h3 className="text-xl font-bold mb-1">Priorité et récapitulatif</h3>
-                <p className="text-sm text-ink-500">Choisissez votre stratégie d'optimisation, puis activez la commande.</p>
+                <h3 className="text-xl font-bold mb-1">Priorite et recapitulatif</h3>
+                <p className="text-sm text-ink-500">Choisissez votre strategie d'optimisation, puis activez la commande.</p>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-ink-700 mb-3 uppercase tracking-wider">Stratégie d'optimisation</label>
+                <label className="block text-xs font-semibold text-ink-700 mb-3 uppercase tracking-wider">Strategie d'optimisation</label>
                 <PrioritySelector value={formData.priority} onChange={(p) => setFormData(prev => ({ ...prev, priority: p }))} />
               </div>
               <div className="bg-white border border-ink-100 rounded-2xl p-4 flex items-center gap-4">

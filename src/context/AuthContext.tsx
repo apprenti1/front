@@ -1,4 +1,5 @@
-import React, { createContext, useState, useEffect, ReactNode } from 'react'
+import React, { createContext, useState, useEffect } from 'react'
+import type { ReactNode } from 'react'
 import { api, getAccessToken } from '../services/api'
 
 interface AuthUser {
@@ -6,6 +7,7 @@ interface AuthUser {
   email: string
   name: string | null
   role: 'ADMIN' | 'WAREHOUSE_MANAGER' | 'COURIER' | 'CLIENT'
+  storeId?: string
   createdAt: string
 }
 
