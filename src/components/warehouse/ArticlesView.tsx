@@ -14,8 +14,9 @@ export default function ArticlesView() {
   const [formData, setFormData] = useState({
     name: '',
     description: '',
-    emoji: '',
-    color: 'blue' as const,
+    unitsPerPallet: '',
+    weightKgPerPallet: '',
+    volumeCbmPerPallet: '',
   })
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
@@ -45,16 +46,17 @@ export default function ArticlesView() {
       const newArticle = await api.createArticle({
         name: formData.name,
         description: formData.description,
-        weightKgPerPallet: 0,
-        volumeCbmPerPallet: 0,
+        unitsPerPallet: Number(formData.unitsPerPallet),
+        weightKgPerPallet: Number(formData.weightKgPerPallet),
+        volumeCbmPerPallet: Number(formData.volumeCbmPerPallet),
       })
-      const enhanced = { ...newArticle, emoji: formData.emoji, color: formData.color }
-      setArticles([enhanced, ...articles])
+      setArticles([newArticle, ...articles])
       setFormData({
         name: '',
         description: '',
-        emoji: '',
-        color: 'blue',
+        unitsPerPallet: '',
+        weightKgPerPallet: '',
+        volumeCbmPerPallet: '',
       })
       setShowCreateModal(false)
     } catch (err) {
@@ -69,8 +71,9 @@ export default function ArticlesView() {
     setFormData({
       name: article.name,
       description: article.description,
-      emoji: article.emoji,
-      color: article.color,
+      unitsPerPallet: String(article.unitsPerPallet),
+      weightKgPerPallet: String(article.weightKgPerPallet),
+      volumeCbmPerPallet: String(article.volumeCbmPerPallet),
     })
     setShowEditModal(true)
   }
@@ -83,9 +86,11 @@ export default function ArticlesView() {
       const updated = await api.updateArticle(selectedArticle.id, {
         name: formData.name,
         description: formData.description,
+        unitsPerPallet: Number(formData.unitsPerPallet),
+        weightKgPerPallet: Number(formData.weightKgPerPallet),
+        volumeCbmPerPallet: Number(formData.volumeCbmPerPallet),
       })
-      const enhanced = { ...updated, emoji: formData.emoji, color: formData.color }
-      setArticles(articles.map(a => a.id === selectedArticle.id ? enhanced : a))
+      setArticles(articles.map(a => a.id === selectedArticle.id ? updated : a))
       setShowEditModal(false)
     } catch (err) {
       setSaveError(err instanceof Error ? err.message : 'Erreur lors de la mise à jour')
@@ -114,17 +119,12 @@ export default function ArticlesView() {
     }
   }
 
-  const getColorBgClass = (color: string) => {
-    switch (color) {
-      case 'amber':
-        return 'bg-amber-100'
-      case 'emerald':
-        return 'bg-emerald-100'
-      case 'blue':
-        return 'bg-blue-100'
-      default:
-        return 'bg-ink-100'
-    }
+  const formatDate = (date: string) => {
+    return new Date(date).toLocaleDateString('fr-FR', {
+      day: '2-digit',
+      month: '2-digit',
+      year: '2-digit',
+    })
   }
 
   if (loading) {
@@ -151,51 +151,64 @@ export default function ArticlesView() {
       <div className="mb-6">
         <button
           onClick={() => setShowCreateModal(true)}
-          className="inline-flex items-center gap-2 px-4 py-2 bg-brand text-white rounded-lg font-semibold hover:bg-brand/90 transition"
+          className="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg font-semibold hover:bg-blue-700 transition shadow-soft"
         >
-          <Icon icon="add-circle" />
+          <Icon name="add-circle" />
           Ajouter un article
         </button>
       </div>
 
-      {articles.length === 0 ? (
-        <div className="text-center py-12">
-          <p className="text-ink-500">Aucun article</p>
-        </div>
-      ) : (
-        <div className="grid grid-cols-3 gap-4">
-          {articles.map(article => (
-            <div
-              key={article.id}
-              className="bg-white rounded-2xl border border-ink-100 p-4 hover:shadow-raised transition"
-            >
-              <div
-                className={`w-16 h-16 rounded-lg ${getColorBgClass(article.color)} flex items-center justify-center text-3xl mx-auto mb-3`}
-              >
-                {article.emoji}
-              </div>
-              <h3 className="font-bold text-ink-900 text-center mb-1">{article.name}</h3>
-              <p className="text-xs text-ink-600 text-center mb-4 line-clamp-2">
-                {article.description}
-              </p>
-              <div className="flex gap-2">
-                <button
-                  onClick={() => handleEditOpen(article)}
-                  className="flex-1 text-xs font-semibold px-3 py-1.5 text-ink-600 hover:text-ink-900 hover:bg-ink-50 rounded-lg transition"
-                >
-                  Modifier
-                </button>
-                <button
-                  onClick={() => handleDeleteOpen(article)}
-                  className="flex-1 text-xs font-semibold px-3 py-1.5 text-red-600 hover:text-red-900 hover:bg-red-50 rounded-lg transition"
-                >
-                  Supprimer
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
+      <div className="overflow-x-auto">
+        <table className="w-full bg-white rounded-2xl border border-ink-100">
+          <thead>
+            <tr className="border-b border-ink-100">
+              <th className="px-6 py-4 text-left text-xs font-semibold text-ink-600 uppercase">Nom</th>
+              <th className="px-6 py-4 text-left text-xs font-semibold text-ink-600 uppercase">Description</th>
+              <th className="px-6 py-4 text-left text-xs font-semibold text-ink-600 uppercase">Units/Palette</th>
+              <th className="px-6 py-4 text-left text-xs font-semibold text-ink-600 uppercase">Poids (kg)</th>
+              <th className="px-6 py-4 text-left text-xs font-semibold text-ink-600 uppercase">Volume (m³)</th>
+              <th className="px-6 py-4 text-left text-xs font-semibold text-ink-600 uppercase">Créé le</th>
+              <th className="px-6 py-4 text-left text-xs font-semibold text-ink-600 uppercase">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {articles.length === 0 ? (
+              <tr>
+                <td colSpan={7} className="px-6 py-8 text-center text-ink-500">
+                  Aucun article
+                </td>
+              </tr>
+            ) : (
+              articles.map(article => (
+                <tr key={article.id} className="border-b border-ink-100 hover:bg-ink-50 transition">
+                  <td className="px-6 py-4 font-semibold text-ink-900">{article.name}</td>
+                  <td className="px-6 py-4 text-sm text-ink-700 max-w-xs truncate">{article.description}</td>
+                  <td className="px-6 py-4 text-sm text-ink-700">{article.unitsPerPallet}</td>
+                  <td className="px-6 py-4 text-sm text-ink-700">{article.weightKgPerPallet}</td>
+                  <td className="px-6 py-4 text-sm text-ink-700">{article.volumeCbmPerPallet}</td>
+                  <td className="px-6 py-4 text-sm text-ink-700">{formatDate(article.createdAt)}</td>
+                  <td className="px-6 py-4">
+                    <div className="flex gap-2">
+                      <button
+                        onClick={() => handleEditOpen(article)}
+                        className="text-xs font-semibold px-3 py-1.5 text-ink-600 hover:text-ink-900 hover:bg-ink-50 rounded-lg transition"
+                      >
+                        Modifier
+                      </button>
+                      <button
+                        onClick={() => handleDeleteOpen(article)}
+                        className="text-xs font-semibold px-3 py-1.5 text-red-600 hover:text-red-900 hover:bg-red-50 rounded-lg transition"
+                      >
+                        Supprimer
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
 
       {/* Create Modal */}
       {showCreateModal && (
@@ -227,27 +240,33 @@ export default function ArticlesView() {
                 />
               </div>
               <div>
-                <label className="block text-sm font-semibold text-ink-700 mb-1">Emoji</label>
+                <label className="block text-sm font-semibold text-ink-700 mb-1">Units par palette</label>
                 <input
-                  type="text"
+                  type="number"
                   className="w-full px-3 py-2 border border-ink-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand"
-                  placeholder="Ex: 📦"
-                  maxLength={1}
-                  value={formData.emoji}
-                  onChange={e => setFormData({ ...formData, emoji: e.target.value })}
+                  value={formData.unitsPerPallet}
+                  onChange={e => setFormData({ ...formData, unitsPerPallet: e.target.value })}
                 />
               </div>
               <div>
-                <label className="block text-sm font-semibold text-ink-700 mb-1">Couleur</label>
-                <select
+                <label className="block text-sm font-semibold text-ink-700 mb-1">Poids par palette (kg)</label>
+                <input
+                  type="number"
+                  step="0.1"
                   className="w-full px-3 py-2 border border-ink-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand"
-                  value={formData.color}
-                  onChange={e => setFormData({ ...formData, color: e.target.value as 'amber' | 'blue' | 'emerald' })}
-                >
-                  <option value="amber">Ambre</option>
-                  <option value="blue">Bleu</option>
-                  <option value="emerald">Émeraude</option>
-                </select>
+                  value={formData.weightKgPerPallet}
+                  onChange={e => setFormData({ ...formData, weightKgPerPallet: e.target.value })}
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-semibold text-ink-700 mb-1">Volume par palette (m³)</label>
+                <input
+                  type="number"
+                  step="0.1"
+                  className="w-full px-3 py-2 border border-ink-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand"
+                  value={formData.volumeCbmPerPallet}
+                  onChange={e => setFormData({ ...formData, volumeCbmPerPallet: e.target.value })}
+                />
               </div>
             </div>
             <div className="flex gap-3 mt-6">
@@ -299,27 +318,33 @@ export default function ArticlesView() {
                 />
               </div>
               <div>
-                <label className="block text-sm font-semibold text-ink-700 mb-1">Emoji</label>
+                <label className="block text-sm font-semibold text-ink-700 mb-1">Units par palette</label>
                 <input
-                  type="text"
+                  type="number"
                   className="w-full px-3 py-2 border border-ink-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand"
-                  placeholder="Ex: 📦"
-                  maxLength={1}
-                  value={formData.emoji}
-                  onChange={e => setFormData({ ...formData, emoji: e.target.value })}
+                  value={formData.unitsPerPallet}
+                  onChange={e => setFormData({ ...formData, unitsPerPallet: e.target.value })}
                 />
               </div>
               <div>
-                <label className="block text-sm font-semibold text-ink-700 mb-1">Couleur</label>
-                <select
+                <label className="block text-sm font-semibold text-ink-700 mb-1">Poids par palette (kg)</label>
+                <input
+                  type="number"
+                  step="0.1"
                   className="w-full px-3 py-2 border border-ink-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand"
-                  value={formData.color}
-                  onChange={e => setFormData({ ...formData, color: e.target.value as 'amber' | 'blue' | 'emerald' })}
-                >
-                  <option value="amber">Ambre</option>
-                  <option value="blue">Bleu</option>
-                  <option value="emerald">Émeraude</option>
-                </select>
+                  value={formData.weightKgPerPallet}
+                  onChange={e => setFormData({ ...formData, weightKgPerPallet: e.target.value })}
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-semibold text-ink-700 mb-1">Volume par palette (m³)</label>
+                <input
+                  type="number"
+                  step="0.1"
+                  className="w-full px-3 py-2 border border-ink-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand"
+                  value={formData.volumeCbmPerPallet}
+                  onChange={e => setFormData({ ...formData, volumeCbmPerPallet: e.target.value })}
+                />
               </div>
             </div>
             <div className="flex gap-3 mt-6">
@@ -347,7 +372,7 @@ export default function ArticlesView() {
           <div className="bg-white rounded-2xl max-w-sm w-full p-6">
             <div className="flex gap-4 mb-4">
               <div className="w-12 h-12 rounded-full bg-red-100 flex items-center justify-center flex-shrink-0">
-                <Icon icon="trash" className="text-red-600" />
+                <Icon name="trash" className="text-red-600" />
               </div>
               <div>
                 <h3 className="text-lg font-bold text-ink-900">Supprimer cet article ?</h3>

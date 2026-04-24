@@ -3,7 +3,7 @@ export interface Article {
   id: string
   name: string
   description?: string
-  quantity: number
+  quantity?: number
   emoji?: string
   color?: 'amber' | 'blue' | 'emerald'
 }
