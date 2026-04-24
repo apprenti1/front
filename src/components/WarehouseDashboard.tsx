@@ -1,23 +1,19 @@
 import React, { useState, useEffect } from 'react'
+import { useNavigate } from 'react-router-dom'
 import Icon from './Icon'
 import { useIonicons } from '../hooks/useIonicons'
 import { useAuth } from '../context/AuthContext'
-import { api } from '../services/api'
+import { api, clearTokens } from '../services/api'
+import type { Delivery } from '../types'
+import TrucksView from './warehouse/TrucksView'
+import StoresView from './warehouse/StoresView'
+import ArticlesView from './warehouse/ArticlesView'
+import RecurringOrdersView from './warehouse/RecurringOrdersView'
 
-interface Delivery {
-  id: string
-  orderId: string
-  truckId: string
-  status: 'PLANNED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELED'
-  plannedDeparture: string
-  actualDeparture: string | null
-  estimatedArrival: string
-  actualArrival: string | null
-  createdAt: string
-  updatedAt: string
-}
+type ActiveView = 'deliveries' | 'trucks' | 'stores' | 'articles' | 'orders'
 
 const WarehouseDashboard: React.FC = () => {
+  const [activeView, setActiveView] = useState<ActiveView>('deliveries')
   const [activeTab, setActiveTab] = useState<'all' | 'ongoing' | 'completed'>('all')
   const { user } = useAuth()
   const [deliveries, setDeliveries] = useState<Delivery[]>([])
@@ -32,9 +28,15 @@ const WarehouseDashboard: React.FC = () => {
   const [editError, setEditError] = useState<string | null>(null)
   const [editForm, setEditForm] = useState({
     status: 'IN_PROGRESS',
-    plannedDeparture: '',
+    scheduledDeparture: '',
     estimatedArrival: '',
   })
+  const [showUserMenu, setShowUserMenu] = useState(false)
+  const [showProfileModal, setShowProfileModal] = useState(false)
+  const [profileForm, setProfileForm] = useState({ name: '', email: '' })
+  const [profileSaving, setProfileSaving] = useState(false)
+  const [profileError, setProfileError] = useState<string | null>(null)
+  const navigate = useNavigate()
 
   useEffect(() => {
     const loadDeliveries = async () => {
@@ -59,8 +61,8 @@ const WarehouseDashboard: React.FC = () => {
     if (delivery) {
       setEditForm({
         status: delivery.status,
-        plannedDeparture: delivery.plannedDeparture.slice(0, 16),
-        estimatedArrival: delivery.estimatedArrival.slice(0, 16),
+        scheduledDeparture: delivery.scheduledDeparture ? delivery.scheduledDeparture.slice(0, 16) : '',
+        estimatedArrival: delivery.estimatedArrival ? delivery.estimatedArrival.slice(0, 16) : '',
       })
       setSelectedDeliveryId(deliveryId)
       setShowEditModal(true)
@@ -75,14 +77,18 @@ const WarehouseDashboard: React.FC = () => {
     setEditError(null)
 
     try {
-      await api.updateDeliveryStatus(selectedDeliveryId, editForm.status)
+      await api.updateDelivery(selectedDeliveryId, {
+        status: editForm.status,
+        scheduledDeparture: new Date(editForm.scheduledDeparture).toISOString(),
+        estimatedArrival: new Date(editForm.estimatedArrival).toISOString(),
+      })
       setDeliveries(prev =>
         prev.map(d =>
           d.id === selectedDeliveryId
             ? {
                 ...d,
                 status: editForm.status as any,
-                plannedDeparture: new Date(editForm.plannedDeparture).toISOString(),
+                scheduledDeparture: new Date(editForm.scheduledDeparture).toISOString(),
                 estimatedArrival: new Date(editForm.estimatedArrival).toISOString(),
               }
             : d
@@ -116,6 +122,45 @@ const WarehouseDashboard: React.FC = () => {
       setCancelLoading(false)
     }
   }
+
+  const handleRehabilitate = async (deliveryId: string) => {
+    try {
+      await api.updateDeliveryStatus(deliveryId, 'PLANNED')
+      setDeliveries(prev =>
+        prev.map(d => d.id === deliveryId ? { ...d, status: 'PLANNED' } : d)
+      )
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Erreur lors de la réhabilitation')
+    }
+  }
+
+  const handleLogout = async () => {
+    try {
+      await api.logout()
+    } catch {}
+    clearTokens()
+    navigate('/login')
+  }
+
+  const handleSaveProfile = async () => {
+    if (!user) return
+    try {
+      setProfileSaving(true)
+      setProfileError(null)
+      await api.updateUser(user.id, {
+        name: profileForm.name,
+        email: profileForm.email,
+      })
+      setShowProfileModal(false)
+      setShowUserMenu(false)
+    } catch (err) {
+      setProfileError(err instanceof Error ? err.message : 'Erreur lors de la mise à jour')
+    } finally {
+      setProfileSaving(false)
+    }
+  }
+
+  const isPast = (date: string) => new Date(date) < new Date()
 
   const getFilteredDeliveries = () => {
     if (activeTab === 'ongoing') {
@@ -187,16 +232,14 @@ const WarehouseDashboard: React.FC = () => {
         <nav className="flex-1 p-3 space-y-0.5 text-sm font-medium">
           {/* Pilotage Section */}
           <div className="text-[10px] text-ink-400 uppercase tracking-widest px-3 py-2">Pilotage</div>
-          <NavLink icon="navigate" label="Livraisons en cours" badge="4" badgeClass="chip-flame" active={true} />
-          <NavLink icon="repeat" label="Commandes récurrentes" />
-          <NavLink icon="calendar" label="Planning" />
+          <NavLink icon="navigate" label="Livraisons en cours" badge="4" badgeClass="chip-flame" active={activeView === 'deliveries'} onClick={() => setActiveView('deliveries')} />
+          <NavLink icon="repeat" label="Commandes récurrentes" active={activeView === 'orders'} onClick={() => setActiveView('orders')} />
 
           {/* Ressources Section */}
           <div className="text-[10px] text-ink-400 uppercase tracking-widest px-3 py-2 mt-4">Ressources</div>
-          <NavLink icon="bus" label="Camions" badge="12" />
-          <NavLink icon="people" label="Chauffeurs" badge="18" />
-          <NavLink icon="storefront" label="Magasins desservis" />
-          <NavLink icon="cube" label="Catalogue articles" />
+          <NavLink icon="bus" label="Camions" badge="12" active={activeView === 'trucks'} onClick={() => setActiveView('trucks')} />
+          <NavLink icon="storefront" label="Magasins desservis" active={activeView === 'stores'} onClick={() => setActiveView('stores')} />
+          <NavLink icon="cube" label="Catalogue articles" active={activeView === 'articles'} onClick={() => setActiveView('articles')} />
 
           {/* Analyses Section */}
           <div className="text-[10px] text-ink-400 uppercase tracking-widest px-3 py-2 mt-4">Analyses</div>
@@ -205,8 +248,11 @@ const WarehouseDashboard: React.FC = () => {
         </nav>
 
         {/* User Card */}
-        <div className="p-3 border-t border-ink-100">
-          <div className="flex items-center gap-3 p-2 rounded-lg hover:bg-ink-50 cursor-pointer">
+        <div className="p-3 border-t border-ink-100 relative">
+          <div
+            className="flex items-center gap-3 p-2 rounded-lg hover:bg-ink-50 cursor-pointer transition"
+            onClick={() => setShowUserMenu(!showUserMenu)}
+          >
             <div className="w-9 h-9 rounded-full bg-gradient-to-br from-brand-500 to-brand-800 text-white flex items-center justify-center font-bold text-sm">
               {user?.name?.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2) || 'U'}
             </div>
@@ -216,6 +262,29 @@ const WarehouseDashboard: React.FC = () => {
             </div>
             <Icon name="ellipsis-horizontal" className="text-ink-400" />
           </div>
+
+          {/* Dropdown menu */}
+          {showUserMenu && (
+            <div className="absolute bottom-14 left-3 right-3 bg-white rounded-xl border border-ink-100 shadow-raised z-10">
+              <button
+                onClick={() => {
+                  setProfileForm({ name: user?.name || '', email: user?.email || '' })
+                  setShowProfileModal(true)
+                  setShowUserMenu(false)
+                }}
+                className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-ink-700 hover:bg-ink-50 rounded-t-xl transition"
+              >
+                <Icon name="person" /> Mon profil
+              </button>
+              <div className="border-t border-ink-100" />
+              <button
+                onClick={handleLogout}
+                className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-red-600 hover:bg-red-50 rounded-b-xl transition"
+              >
+                <Icon name="log-out" /> Se déconnecter
+              </button>
+            </div>
+          )}
         </div>
       </aside>
 
@@ -256,7 +325,7 @@ const WarehouseDashboard: React.FC = () => {
 
         {/* Content */}
         <div className="flex-1 overflow-auto">
-          <div className="p-8">
+          {activeView === 'deliveries' && <div className="p-8">
             {/* KPIs */}
             <div className="grid grid-cols-4 gap-4 mb-8">
               {kpis.map((kpi) => (
@@ -315,12 +384,6 @@ const WarehouseDashboard: React.FC = () => {
                         Terminées
                       </button>
                     </div>
-
-                    {/* New Delivery Button */}
-                    <button className="bg-brand-500 hover:bg-brand-600 text-white text-xs font-semibold px-4 py-2 rounded-xl flex items-center gap-1.5 transition shadow-brand-glow">
-                      <Icon name="add" />
-                      Nouvelle livraison
-                    </button>
                   </div>
                 </div>
 
@@ -345,32 +408,45 @@ const WarehouseDashboard: React.FC = () => {
                       <div key={delivery.id} className="bg-white rounded-2xl p-4 border border-ink-100 hover:border-ink-200 transition">
                         <div className="flex items-start justify-between mb-3">
                           <div>
-                            <div className="font-bold text-sm">Commande #{delivery.orderId}</div>
-                            <div className="text-xs text-ink-500">ID: {delivery.id}</div>
+                            <div className="font-bold text-sm">Livraison #{delivery.id.slice(0, 8)}</div>
+                            <div className="text-xs text-ink-500">Date: {new Date(delivery.date).toLocaleDateString('fr-FR')}</div>
                           </div>
                           <div className="flex items-center gap-2">
                             <span className={`text-xs font-semibold px-3 py-1 rounded-lg border ${getStatusColor(delivery.status)}`}>
                               {getStatusLabel(delivery.status)}
                             </span>
-                            {delivery.status !== 'COMPLETED' && delivery.status !== 'CANCELED' && (
-                              <div className="flex gap-1.5">
+                            <div className="flex gap-1.5">
+                              {delivery.status !== 'COMPLETED' && delivery.status !== 'CANCELED' && (
+                                <>
+                                  <button
+                                    disabled={isPast(delivery.scheduledDeparture)}
+                                    onClick={() => handleOpenEdit(delivery.id)}
+                                    className={`text-xs font-semibold px-3 py-1.5 rounded-lg transition ${isPast(delivery.scheduledDeparture) ? 'text-ink-400 cursor-not-allowed opacity-50' : 'text-ink-600 hover:text-ink-900 hover:bg-ink-50'}`}
+                                  >
+                                    Modifier
+                                  </button>
+                                  <button
+                                    disabled={isPast(delivery.scheduledDeparture)}
+                                    onClick={() => {
+                                      setSelectedDeliveryId(delivery.id)
+                                      setShowCancelModal(true)
+                                    }}
+                                    className={`text-xs font-semibold px-3 py-1.5 rounded-lg transition ${isPast(delivery.scheduledDeparture) ? 'text-red-400 cursor-not-allowed opacity-50' : 'text-red-600 hover:text-red-900 hover:bg-red-50'}`}
+                                  >
+                                    Annuler
+                                  </button>
+                                </>
+                              )}
+                              {delivery.status === 'CANCELED' && (
                                 <button
-                                  onClick={() => handleOpenEdit(delivery.id)}
-                                  className="text-xs font-semibold px-3 py-1.5 text-ink-600 hover:text-ink-900 hover:bg-ink-50 rounded-lg transition"
+                                  disabled={isPast(delivery.scheduledDeparture)}
+                                  onClick={() => handleRehabilitate(delivery.id)}
+                                  className={`text-xs font-semibold px-3 py-1.5 rounded-lg transition ${isPast(delivery.scheduledDeparture) ? 'text-emerald-400 cursor-not-allowed opacity-50' : 'text-emerald-600 hover:text-emerald-900 hover:bg-emerald-50'}`}
                                 >
-                                  Modifier
+                                  Réhabiliter
                                 </button>
-                                <button
-                                  onClick={() => {
-                                    setSelectedDeliveryId(delivery.id)
-                                    setShowCancelModal(true)
-                                  }}
-                                  className="text-xs font-semibold px-3 py-1.5 text-red-600 hover:text-red-900 hover:bg-red-50 rounded-lg transition"
-                                >
-                                  Annuler
-                                </button>
-                              </div>
-                            )}
+                              )}
+                            </div>
                           </div>
                         </div>
 
@@ -378,7 +454,7 @@ const WarehouseDashboard: React.FC = () => {
                           <div>
                             <div className="text-ink-500 mb-1">Départ planifié</div>
                             <div className="font-mono font-semibold text-ink-900">
-                              {new Date(delivery.plannedDeparture).toLocaleString('fr-FR', {
+                              {new Date(delivery.scheduledDeparture).toLocaleString('fr-FR', {
                                 day: '2-digit',
                                 month: '2-digit',
                                 hour: '2-digit',
@@ -399,7 +475,7 @@ const WarehouseDashboard: React.FC = () => {
                           </div>
                           <div>
                             <div className="text-ink-500 mb-1">Camion</div>
-                            <div className="font-mono font-semibold text-ink-900">#{delivery.truckId}</div>
+                            <div className="font-mono font-semibold text-ink-900">#{delivery.truck?.plateNumber || delivery.truckId}</div>
                           </div>
                         </div>
                       </div>
@@ -416,6 +492,11 @@ const WarehouseDashboard: React.FC = () => {
               </div>
             </div>
           </div>
+          }
+          {activeView === 'orders' && <RecurringOrdersView />}
+          {activeView === 'trucks' && <TrucksView />}
+          {activeView === 'stores' && <StoresView />}
+          {activeView === 'articles' && <ArticlesView />}
         </div>
       </main>
 
@@ -453,8 +534,8 @@ const WarehouseDashboard: React.FC = () => {
                 </label>
                 <input
                   type="datetime-local"
-                  value={editForm.plannedDeparture}
-                  onChange={(e) => setEditForm(prev => ({ ...prev, plannedDeparture: e.target.value }))}
+                  value={editForm.scheduledDeparture}
+                  onChange={(e) => setEditForm(prev => ({ ...prev, scheduledDeparture: e.target.value }))}
                   className="w-full px-4 py-2.5 border border-ink-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/20 font-mono text-sm"
                 />
               </div>
@@ -532,6 +613,59 @@ const WarehouseDashboard: React.FC = () => {
           </div>
         </div>
       )}
+
+      {/* Profile Modal */}
+      {showProfileModal && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-2xl shadow-lg max-w-md w-full p-6">
+            <h3 className="text-xl font-bold mb-4">Mon profil</h3>
+
+            {profileError && (
+              <div className="bg-red-50 border border-red-200 rounded-lg p-3 text-sm text-red-700 mb-4">
+                {profileError}
+              </div>
+            )}
+
+            <div className="space-y-4">
+              <div>
+                <label className="block text-sm font-semibold text-ink-700 mb-2">Nom</label>
+                <input
+                  type="text"
+                  value={profileForm.name}
+                  onChange={(e) => setProfileForm({ ...profileForm, name: e.target.value })}
+                  className="w-full px-4 py-2.5 border border-ink-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-semibold text-ink-700 mb-2">Email</label>
+                <input
+                  type="email"
+                  value={profileForm.email}
+                  onChange={(e) => setProfileForm({ ...profileForm, email: e.target.value })}
+                  className="w-full px-4 py-2.5 border border-ink-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+                />
+              </div>
+            </div>
+
+            <div className="flex gap-3 mt-6">
+              <button
+                onClick={() => setShowProfileModal(false)}
+                disabled={profileSaving}
+                className="flex-1 text-sm font-semibold px-4 py-2.5 border border-ink-200 text-ink-900 rounded-xl hover:bg-ink-50 transition disabled:opacity-50"
+              >
+                Annuler
+              </button>
+              <button
+                onClick={handleSaveProfile}
+                disabled={profileSaving}
+                className="flex-1 text-sm font-semibold px-4 py-2.5 bg-brand-600 hover:bg-brand-700 text-white rounded-xl transition disabled:opacity-50"
+              >
+                {profileSaving ? 'Enregistrement...' : 'Enregistrer'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
@@ -542,11 +676,13 @@ interface NavLinkProps {
   badge?: string
   badgeClass?: string
   active?: boolean
+  onClick?: () => void
 }
 
-const NavLink: React.FC<NavLinkProps> = ({ icon, label, badge, badgeClass = 'chip-blue', active = false }) => (
-  <a
-    className={`nav-link flex items-center gap-3 px-3 py-2.5 rounded-lg relative transition ${
+const NavLink: React.FC<NavLinkProps> = ({ icon, label, badge, badgeClass = 'chip-blue', active = false, onClick }) => (
+  <button
+    onClick={onClick}
+    className={`nav-link w-full flex items-center gap-3 px-3 py-2.5 rounded-lg relative transition cursor-pointer ${
       active
         ? 'bg-white text-ink-900'
         : 'text-ink-600 hover:bg-ink-50 hover:text-ink-900'
@@ -556,7 +692,7 @@ const NavLink: React.FC<NavLinkProps> = ({ icon, label, badge, badgeClass = 'chi
     <Icon name={icon} className="text-lg" />
     {label}
     {badge && <span className={`ml-auto chip ${badgeClass}`}>{badge}</span>}
-  </a>
+  </button>
 )
 
 export default WarehouseDashboard
