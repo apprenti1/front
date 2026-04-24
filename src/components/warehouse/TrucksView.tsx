@@ -5,19 +5,28 @@ import Icon from '../Icon'
 
 export default function TrucksView() {
   const [trucks, setTrucks] = useState<Truck[]>([])
+  const [warehouses, setWarehouses] = useState<{ id: string; name: string }[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [showCreateModal, setShowCreateModal] = useState(false)
   const [showEditModal, setShowEditModal] = useState(false)
   const [showDeleteModal, setShowDeleteModal] = useState(false)
   const [selectedTruck, setSelectedTruck] = useState<Truck | null>(null)
-  const [formData, setFormData] = useState({
+  const [formData, setFormData] = useState<{
+    plateNumber: string
+    size: 'SMALL' | 'MEDIUM' | 'LARGE'
+    status: string
+    maxWeightKg: string
+    maxVolumeCbm: string
+    allowedZones: string[]
+    warehouseId: string
+  }>({
     plateNumber: '',
-    size: 'MEDIUM' as const,
+    size: 'MEDIUM',
     status: 'AVAILABLE',
     maxWeightKg: '',
     maxVolumeCbm: '',
-    allowedZones: [] as string[],
+    allowedZones: [],
     warehouseId: '',
   })
   const [saving, setSaving] = useState(false)
@@ -25,6 +34,7 @@ export default function TrucksView() {
 
   useEffect(() => {
     fetchTrucks()
+    fetchWarehouses()
   }, [])
 
   const fetchTrucks = async () => {
@@ -38,6 +48,15 @@ export default function TrucksView() {
       setTrucks([])
     } finally {
       setLoading(false)
+    }
+  }
+
+  const fetchWarehouses = async () => {
+    try {
+      const data = await api.getWarehouses()
+      setWarehouses(data)
+    } catch {
+      // non-blocking
     }
   }
 
@@ -291,23 +310,38 @@ export default function TrucksView() {
                 />
               </div>
               <div>
-                <label className="block text-sm font-semibold text-ink-700 mb-1">Entrepôt ID</label>
-                <input
-                  type="text"
+                <label className="block text-sm font-semibold text-ink-700 mb-1">Entrepôt</label>
+                <select
                   className="w-full px-3 py-2 border border-ink-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand"
                   value={formData.warehouseId}
                   onChange={e => setFormData({ ...formData, warehouseId: e.target.value })}
-                />
+                >
+                  <option value="">Sélectionner un entrepôt</option>
+                  {warehouses.map(w => (
+                    <option key={w.id} value={w.id}>{w.name}</option>
+                  ))}
+                </select>
               </div>
               <div>
-                <label className="block text-sm font-semibold text-ink-700 mb-1">Zones autorisées</label>
-                <input
-                  type="text"
-                  placeholder="Séparées par des virgules"
-                  className="w-full px-3 py-2 border border-ink-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand"
-                  value={formData.allowedZones.join(', ')}
-                  onChange={e => setFormData({ ...formData, allowedZones: e.target.value.split(',').map(z => z.trim()).filter(Boolean) })}
-                />
+                <label className="block text-sm font-semibold text-ink-700 mb-2">Zones autorisées</label>
+                <div className="space-y-2">
+                  {['URBAN', 'INDUSTRIAL', 'RURAL'].map(zone => (
+                    <label key={zone} className="flex items-center gap-2 text-sm text-ink-700 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        className="rounded border-ink-300 accent-brand"
+                        checked={formData.allowedZones.includes(zone)}
+                        onChange={e => {
+                          const zones = e.target.checked
+                            ? [...formData.allowedZones, zone]
+                            : formData.allowedZones.filter(z => z !== zone)
+                          setFormData({ ...formData, allowedZones: zones })
+                        }}
+                      />
+                      {zone}
+                    </label>
+                  ))}
+                </div>
               </div>
               <div>
                 <label className="block text-sm font-semibold text-ink-700 mb-1">Statut</label>
@@ -392,23 +426,38 @@ export default function TrucksView() {
                 />
               </div>
               <div>
-                <label className="block text-sm font-semibold text-ink-700 mb-1">Entrepôt ID</label>
-                <input
-                  type="text"
+                <label className="block text-sm font-semibold text-ink-700 mb-1">Entrepôt</label>
+                <select
                   className="w-full px-3 py-2 border border-ink-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand"
                   value={formData.warehouseId}
                   onChange={e => setFormData({ ...formData, warehouseId: e.target.value })}
-                />
+                >
+                  <option value="">Sélectionner un entrepôt</option>
+                  {warehouses.map(w => (
+                    <option key={w.id} value={w.id}>{w.name}</option>
+                  ))}
+                </select>
               </div>
               <div>
-                <label className="block text-sm font-semibold text-ink-700 mb-1">Zones autorisées</label>
-                <input
-                  type="text"
-                  placeholder="Séparées par des virgules"
-                  className="w-full px-3 py-2 border border-ink-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand"
-                  value={formData.allowedZones.join(', ')}
-                  onChange={e => setFormData({ ...formData, allowedZones: e.target.value.split(',').map(z => z.trim()).filter(Boolean) })}
-                />
+                <label className="block text-sm font-semibold text-ink-700 mb-2">Zones autorisées</label>
+                <div className="space-y-2">
+                  {['URBAN', 'INDUSTRIAL', 'RURAL'].map(zone => (
+                    <label key={zone} className="flex items-center gap-2 text-sm text-ink-700 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        className="rounded border-ink-300 accent-brand"
+                        checked={formData.allowedZones.includes(zone)}
+                        onChange={e => {
+                          const zones = e.target.checked
+                            ? [...formData.allowedZones, zone]
+                            : formData.allowedZones.filter(z => z !== zone)
+                          setFormData({ ...formData, allowedZones: zones })
+                        }}
+                      />
+                      {zone}
+                    </label>
+                  ))}
+                </div>
               </div>
               <div>
                 <label className="block text-sm font-semibold text-ink-700 mb-1">Statut</label>
@@ -448,7 +497,7 @@ export default function TrucksView() {
           <div className="bg-white rounded-2xl max-w-sm w-full p-6">
             <div className="flex gap-4 mb-4">
               <div className="w-12 h-12 rounded-full bg-red-100 flex items-center justify-center flex-shrink-0">
-                <Icon icon="trash" className="text-red-600" />
+                <Icon name="trash" className="text-red-600" />
               </div>
               <div>
                 <h3 className="text-lg font-bold text-ink-900">Supprimer ce camion ?</h3>
