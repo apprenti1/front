@@ -107,6 +107,9 @@ export const api = {
   getOrdersByStore: (storeId: string): Promise<ApiOrder[]> =>
     apiCall('GET', `/orders/store/${storeId}`, undefined),
 
+  getStoreIdByUserId: (userId: string): Promise<{ storeId: string }> =>
+    apiCall('GET', `/stores/user/${userId}`, undefined),
+
   createOrder: (data: CreateOrderRequest): Promise<ApiOrder> => apiCall('POST', '/orders', data),
 
   updateOrderStatus: (id: string, status: string) =>
@@ -130,17 +133,6 @@ export const api = {
   updateDeliveryStatus: (id: string, status: string) =>
     apiCall('PATCH', `/deliveries/${id}/status`, { status }),
 
-  updateDelivery: (id: string, data: { status?: string; scheduledDeparture?: string; estimatedArrival?: string }) => {
-    // If only status is provided, use the /status endpoint
-    if (data.status && !data.scheduledDeparture && !data.estimatedArrival) {
-      return apiCall('PATCH', `/deliveries/${id}/status`, { status: data.status })
-    }
-    // Otherwise, update the delivery directly
-    return apiCall('PATCH', `/deliveries/${id}`, data)
-  },
-
-  deleteArticle: (id: string) => apiCall('DELETE', `/articles/${id}`, undefined),
-
   // Trucks
   getTrucks: () => apiCall('GET', '/trucks', undefined),
 
@@ -153,16 +145,6 @@ export const api = {
     apiCall('GET', `/trucks/compatible?warehouseId=${warehouseId}&zone=${zone}&weightKg=${weightKg}&volumeCbm=${volumeCbm}`, undefined),
 
   createTruck: (data: unknown) => apiCall('POST', '/trucks', data),
-
-  updateTruck: (id: string, data: Partial<{
-    immatriculation: string
-    capacityPalettes: number
-    capacityWeight: number
-    capacityVolume: number
-    status: string
-  }>) => apiCall('PATCH', `/trucks/${id}`, data),
-
-  deleteTruck: (id: string) => apiCall('DELETE', `/trucks/${id}`, undefined),
 
   // Warehouses
   getWarehouses: () => apiCall('GET', '/warehouses', undefined),
@@ -186,22 +168,4 @@ export const api = {
   getAddresses: () => apiCall('GET', '/addresses', undefined),
 
   createAddress: (data: unknown) => apiCall('POST', '/addresses', data),
-
-  // Users
-  getUsers: () => apiCall('GET', '/users', undefined),
-
-  createUser: (data: {
-    email: string
-    name?: string
-    role: 'store' | 'warehouse'
-    password: string
-  }) => apiCall('POST', '/users', data),
-
-  updateUser: (id: string, data: Partial<{
-    email: string
-    name: string
-    role: 'store' | 'warehouse'
-  }>) => apiCall('PATCH', `/users/${id}`, data),
-
-  deleteUser: (id: string) => apiCall('DELETE', `/users/${id}`, undefined),
 }

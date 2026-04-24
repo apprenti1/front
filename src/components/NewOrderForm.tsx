@@ -79,7 +79,7 @@ const computeNextRequestedDate = (daysOfWeek: string[], slotStart: string): stri
 
 const NewOrderForm: React.FC<NewOrderFormProps> = ({ onBack }) => {
   const { user } = useAuth()
-  const canAccessOrdersApi = user?.role === 'CLIENT' && Boolean(user?.storeId)
+  const canAccessOrdersApi = Boolean(user?.storeId)
 
   const [currentStep, setCurrentStep] = useState<Step>(1)
   const [showSuccess, setShowSuccess] = useState(false)
@@ -212,7 +212,7 @@ const NewOrderForm: React.FC<NewOrderFormProps> = ({ onBack }) => {
     setError(null)
 
     if (!canAccessOrdersApi || !user?.storeId) {
-      setError('Impossible de creer la commande: acces reserve au role CLIENT avec storeId.')
+      setError('Impossible de creer la commande: storeId manquant pour cet utilisateur.')
       return
     }
 
@@ -341,7 +341,7 @@ const NewOrderForm: React.FC<NewOrderFormProps> = ({ onBack }) => {
 
                 {!canAccessOrdersApi && (
                   <div className="bg-red-50 border border-red-200 rounded-xl p-3 mb-3 text-sm text-red-700">
-                    Acces reserve au role CLIENT avec storeId.
+                    Store indisponible pour cet utilisateur (storeId manquant).
                   </div>
                 )}
 

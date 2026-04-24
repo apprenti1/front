@@ -29,7 +29,20 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     try {
       if (getAccessToken()) {
         const userData = await api.me()
-        setUser(userData)
+        let hydratedUser = userData as AuthUser
+
+        if (!hydratedUser.storeId) {
+          try {
+            const storeLookup = await api.getStoreIdByUserId(hydratedUser.id)
+            hydratedUser = { ...hydratedUser, storeId: storeLookup.storeId }
+          } catch (storeErr) {
+            // Keep user authenticated even if store mapping is missing.
+            // Store pages already handle missing storeId gracefully.
+            console.warn('Unable to resolve storeId for current user:', storeErr)
+          }
+        }
+
+        setUser(hydratedUser)
         setError(null)
       }
     } catch (err) {
