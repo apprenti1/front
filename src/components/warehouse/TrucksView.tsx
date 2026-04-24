@@ -198,9 +198,9 @@ export default function TrucksView() {
       <div className="mb-6">
         <button
           onClick={() => setShowCreateModal(true)}
-          className="inline-flex items-center gap-2 px-4 py-2 bg-brand text-white rounded-lg font-semibold hover:bg-brand/90 transition"
+          className="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg font-semibold hover:bg-blue-700 transition shadow-soft"
         >
-          <Icon icon="add-circle" />
+          <Icon name="add-circle" />
           Ajouter un camion
         </button>
       </div>
