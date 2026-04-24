@@ -1,0 +1,58 @@
+import React, { createContext, useState, useEffect, ReactNode } from 'react'
+import { api, getAccessToken } from '../services/api'
+
+interface AuthUser {
+  id: string
+  email: string
+  name: string | null
+  role: 'ADMIN' | 'WAREHOUSE_MANAGER' | 'COURIER' | 'CLIENT'
+  createdAt: string
+}
+
+interface AuthContextType {
+  user: AuthUser | null
+  loading: boolean
+  error: string | null
+  refetchUser: () => Promise<void>
+}
+
+export const AuthContext = createContext<AuthContextType | undefined>(undefined)
+
+export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
+  const [user, setUser] = useState<AuthUser | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+
+  const loadUser = async () => {
+    try {
+      if (getAccessToken()) {
+        const userData = await api.me()
+        setUser(userData)
+        setError(null)
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Erreur de chargement')
+      setUser(null)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    loadUser()
+  }, [])
+
+  return (
+    <AuthContext.Provider value={{ user, loading, error, refetchUser: loadUser }}>
+      {children}
+    </AuthContext.Provider>
+  )
+}
+
+export const useAuth = () => {
+  const context = React.useContext(AuthContext)
+  if (!context) {
+    throw new Error('useAuth doit être utilisé dans AuthProvider')
+  }
+  return context
+}
